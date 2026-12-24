@@ -193,7 +193,7 @@ label.check{display:flex;align-items:center;gap:var(--s2);margin-top:10px;min-he
 .billbox p{margin:0}
 .billbox .row{display:flex;flex-wrap:wrap;gap:0 var(--s4);margin-top:var(--s1)}
 .badge{display:inline-block;font-size:var(--fs-1);font-weight:700;padding:1px var(--s2);border-radius:var(--pill);margin-left:6px;vertical-align:1px}
-.badge.Over{background:var(--part-soft);color:var(--part)}.badge.Paid{background:var(--in-soft);color:var(--in)}.badge.Unpaid{background:var(--out-soft);color:var(--out)}.badge.Part{background:var(--part-soft);color:var(--part)}
+.badge.Over{background:var(--part-soft);color:var(--part)}.badge.Closed{background:var(--plum-soft);color:var(--plum)}.badge.Paid{background:var(--in-soft);color:var(--in)}.badge.Unpaid{background:var(--out-soft);color:var(--out)}.badge.Part{background:var(--part-soft);color:var(--part)}
 .amt.in{color:var(--in)} .amt.out{color:var(--out)} .amt.move{color:var(--move)}
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
 
@@ -221,7 +221,7 @@ button.stat:focus-visible,.mhead:focus-visible,.focus button:focus-visible,butto
 #sFlow .hero .v{font-size:30px;line-height:1.2;letter-spacing:-.5px}
 #sFlow .hero::before{content:"";position:absolute;left:0;right:0;bottom:6px;height:1px;background:var(--foil)}
 #sFlow .hero::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:10px;background:radial-gradient(circle at 50% -2px,var(--head) 8px,transparent 8.5px) 0 0/18px 10px round no-repeat;background-repeat:round no-repeat}
-#sFlow .owe{grid-column:1/-1}
+
 .rateask{border-color:var(--gold)} .rateask .row{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)} .nokey .rateask{display:none}
 .raterow{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:var(--s2)} .raterow input{width:110px;min-height:44px;text-align:right}
 /* Customer initials */
@@ -310,7 +310,7 @@ table.bd tr.sel td{font-weight:700}
   .wrap{width:100%;max-width:1080px;padding:var(--s5)}
   .nokey .wrap{grid-column:1/-1;max-width:560px}
   #v-add{max-width:640px} #v-list{max-width:860px}
-  #sFlow{grid-template-columns:repeat(3,1fr)} #sFlow .owe{grid-column:auto}
+  #sFlow{grid-template-columns:repeat(4,1fr)}
   .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--s4);align-items:start}
   .pairs{columns:2;column-gap:var(--s4)} .pairs>*{break-inside:avoid}
   .toolbar{max-width:560px} .pnav{max-width:560px}
@@ -406,12 +406,16 @@ table.bd tr.sel td{font-weight:700}
       <div class="billtotal"><span>Bill total</span><span id="billTotal">0</span></div>
     </div>
 
-    <label class="f"><span id="amtLabel">Amount</span>
+    <label class="f" id="amtRow"><span id="amtLabel">Amount</span>
       <div class="amount-row">
         <input id="amount" enterkeyhint="done" inputmode="decimal" placeholder="0" autocomplete="off">
         <select id="cur" aria-label="Currency"><option>AED</option><option>INR</option></select>
       </div></label>
     <div class="hint" id="amtHint" aria-live="polite"></div>
+    <div id="totRow" class="hidden">
+      <label class="f"><span id="totLabel">Full bill amount</span><input id="total" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="Only if you still owe some"></label>
+      <div class="hint" id="totHint" aria-live="polite"></div>
+    </div>
 
     <div class="row2" id="qtyRow">
       <label class="f"><span>Quantity</span><input id="qty" enterkeyhint="done" inputmode="decimal" placeholder="Optional"></label>
@@ -473,7 +477,7 @@ table.bd tr.sel td{font-weight:700}
     <select id="fMonth" aria-label="Month"></select>
     <select id="fType" aria-label="Show">
       <option value="">Everything</option><option value="in">Money in</option><option value="out">Money out</option>
-      <option value="bills">Customer bills</option><option value="unpaid">Unpaid bills</option>
+      <option value="bills">Customer bills</option><option value="unpaid">Unpaid bills</option><option value="nolink">Payments not linked to a bill</option><option value="owe">Bills you have to pay</option>
       <option value="supplier">Suppliers</option><option value="tailor">Tailors</option>
       <option value="bank">Bank only</option><option value="cash">Cash only</option>
       <option value="UAE">UAE</option><option value="India">India</option>
@@ -499,7 +503,8 @@ table.bd tr.sel td{font-weight:700}
   <div class="stats" id="sFlow"></div>
   <div class="hint ratenote" id="rateNote"></div>
   <div class="dgrid"><div>
-  <div class="panel"><div class="duehead"><h3>Unpaid customer bills</h3><b id="dueTotal"></b></div><div id="sAge"></div><div id="sDues"></div></div>
+  <div class="panel"><div class="duehead"><h3>Unpaid customer bills</h3><b id="dueTotal"></b></div><div id="sAge"></div><div id="sDues"></div><div id="sFree"></div></div>
+  <div class="panel hidden" id="owePanel"><div class="duehead"><h3>Bills you have to pay</h3><b id="oweTotal"></b></div><div id="sOwe"></div></div>
   <details class="panel fold" data-fold="recent"><summary><h3>Latest entries</h3></summary><div class="body" id="sRecent"></div></details>
   <details class="panel fold" data-fold="pl"><summary><h3>How profit is worked out</h3></summary><div class="body"><div class="lines" id="sPL"></div></div></details>
   </div><div>
@@ -554,6 +559,14 @@ table.bd tr.sel td{font-weight:700}
       <button class="btn" id="saveRates" type="button">Save these rates</button>
     </details>
   </div>
+  <div class="panel" id="stockBox">
+    <h3>Stock at month end</h3>
+    <p class="note">On the last day of each month, add up what your unsold fabric, lace and ridas cost you. Profit then counts only what you used. It takes two month ends in a row to work out a month.</p>
+    <label class="f"><span>Month</span><select id="stMonth"></select></label>
+    <label class="f"><span>Value at cost, in AED</span><input id="stVal" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="Not counted yet"></label>
+    <div class="err" id="stErr" role="alert"></div>
+    <button class="btn" id="saveStock" type="button">Save stock value</button>
+  </div>
   <div class="panel">
     <h3>Starting balances</h3>
     <p class="note">What you had on the day you started using this book.</p>
@@ -604,15 +617,20 @@ const CATS = {
   setup:    {label:"Opening / setup cost", dir:"out", party:"Paid to", sb:true, loc:true},
   otherout: {label:"Other expense", dir:"out", party:"Paid to", sb:true, loc:true},
   drawing:  {label:"Owner withdrawal", dir:"out", party:"Taken by"},
+  suppay:   {label:"Pay a supplier bill", dir:"out", party:"Supplier / tailor"},
+  creturn:  {label:"Return / refund", dir:"out", party:"Customer"},
+  writeoff: {label:"Unpaid debt (won't be paid)", dir:"out", party:"Customer"},
   transfer: {label:"Move money", dir:"move"}
 };
 const ICONS={"bill":"<path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6\"/>","coin":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v8M9.5 13.5 12 16l2.5-2.5\"/>","roll":"<path d=\"M4 7c5-3 11 3 16 0v10c-5 3-11-3-16 0z\"/>","lace":"<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 9V4M12 20v-5M9 12H4M20 12h-5M10 10 6.500 6.500M17.500 17.500 14 14M14 10l3.500-3.500M6.500 17.500 10 14\"/>","cutt":"<circle cx=\"6\" cy=\"6\" r=\"2.500\"/><circle cx=\"6\" cy=\"18\" r=\"2.500\"/><path d=\"M8 7.500 20 17M8 16.500 20 7\"/>","truck":"<path d=\"M3 6h11v10H3zM14 10h4l3 3v3h-7\"/><circle cx=\"7\" cy=\"17.500\" r=\"1.500\"/><circle cx=\"17\" cy=\"17.500\" r=\"1.500\"/>","box":"<path d=\"M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8\"/>","mega":"<path d=\"M4 10v4l11 4V6zM15 9c3 0 3 6 0 6M7 15v4\"/>","plane":"<path d=\"M3 13l18-8-6 15-3-6z\"/>","bank":"<path d=\"M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16\"/>","shop":"<path d=\"M4 9l2-5h12l2 5M5 9v11h14V9M4 9h16M10 20v-6h4v6\"/>","user":"<circle cx=\"12\" cy=\"8\" r=\"3.500\"/><path d=\"M5 20c0-8 14-8 14 0\"/>","swap":"<path d=\"M5 9h14l-3-3M19 15H5l3 3\"/>","dot":"<path d=\"M6 12h.01M12 12h.01M18 12h.01\"/>"};
-const ICON_OF={sale:"bill",custpay:"coin",fabric:"roll",lace:"lace",tailor:"cutt",courier:"truck",packaging:"box",marketing:"mega",travel:"plane",bankfee:"bank",setup:"shop",capital:"user",drawing:"user",transfer:"swap"};
+const ICON_OF={sale:"bill",custpay:"coin",fabric:"roll",lace:"lace",tailor:"cutt",courier:"truck",packaging:"box",marketing:"mega",travel:"plane",bankfee:"bank",setup:"shop",capital:"user",drawing:"user",transfer:"swap",suppay:"coin",creturn:"swap",writeoff:"bill"};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[ICON_OF[k]||"dot"]}</svg>`;
 /* "Bank (AED) → Bank (INR)" when the currency changed on the way */
 const moveText=e=>num(e.received)>0?`${e.from} (${eCur(e)}) → ${e.to} (${otherCur(eCur(e))})`:`${e.from} → ${e.to}`;
 const DIRNAME={in:"Money in",out:"Money out",move:"Between your accounts"};
 const CITIES={UAE:["Dubai","Sharjah","Ajman","Other"],India:["Surat","Tamil Nadu","Other"]};
+/* These always belong to one earlier bill (the "inv" column) */
+const LINKED=["custpay","suppay","creturn","writeoff"];
 const MAKING=["fabric","lace","tailor"], EXPENSES=["courier","packaging","marketing","travel","bankfee","otherout"];
 const DEF_SETTINGS={openBank:0,openBankCur:"AED",openCash:0,openCashCur:"AED",openCard:0,openCardCur:"AED",inrPerAed:24};
 /* Palette – same names and values as the CSS tokens at the top */
@@ -677,11 +695,29 @@ const items=e=>{try{const a=typeof e.items==="string"?JSON.parse(e.items):e.item
 /* ---------- bills ---------- */
 function invoiceMap(){
   const map={};
-  entries.filter(e=>e.cat==="sale").forEach(e=>{const k=e.code||e.id;map[k]={e,code:k,bill:eBill(e),paid:eAmt(e),pays:[]}});
-  entries.filter(e=>e.cat==="custpay"&&e.inv&&map[e.inv]).forEach(p=>{const i=map[p.inv];i.paid+=conv(eAmt(p),eCur(p),eCur(i.e),p.date);i.pays.push(p)});
-  Object.values(map).forEach(i=>{i.due=r2(i.bill-i.paid);i.over=i.due<-0.009?-i.due:0;i.status=i.due<=0.009?"Paid":i.paid>0.009?"Part paid":"Unpaid"});
+  entries.filter(e=>e.cat==="sale").forEach(e=>{const k=e.code||e.id;map[k]={e,code:k,bill:eBill(e),paid:eAmt(e),ret:0,refund:0,lost:0,pays:[]}});
+  entries.forEach(p=>{ const i=p.inv&&map[p.inv]; if(!i) return; const x=n=>conv(num(n),eCur(p),eCur(i.e),p.date);
+    if(p.cat==="custpay"){ i.paid+=x(p.amount); i.pays.push(p); }
+    else if(p.cat==="creturn"){ i.ret+=x(p.bill); i.refund+=x(p.amount); }
+    else if(p.cat==="writeoff") i.lost+=x(p.bill); });
+  Object.values(map).forEach(i=>{ i.due=r2(i.bill-i.ret-i.lost-i.paid+i.refund); i.over=i.due<-0.009?-i.due:0;
+    i.status=i.due<=0.009?(i.lost>0.009||i.ret>=i.bill-0.009?"Closed":"Paid"):i.paid-i.refund>0.009?"Part paid":"Unpaid"; });
   return map;
 }
+/* Bills from suppliers and tailors where the full amount was typed in, so the unpaid part is known */
+const eCost=e=>num(e.bill)>0?num(e.bill):eAmt(e);
+function supplierMap(){
+  const map={};
+  entries.filter(e=>CATS[e.cat]?.sb&&num(e.bill)>0).forEach(e=>{const k=e.code||e.id;map[k]={e,code:k,bill:num(e.bill),paid:eAmt(e),ret:0,refund:0,lost:0,pays:[]}});
+  entries.forEach(p=>{ const i=p.cat==="suppay"&&map[p.inv]; if(i){ i.paid+=conv(eAmt(p),eCur(p),eCur(i.e),p.date); i.pays.push(p); } });
+  Object.values(map).forEach(i=>{ i.due=r2(i.bill-i.paid); i.over=i.due<-0.009?-i.due:0; i.status=i.due<=0.009?"Paid":i.paid>0.009?"Part paid":"Unpaid"; });
+  return map;
+}
+const billsFor=k=>k==="suppay"?supplierMap():invoiceMap();
+const oldest=m=>Object.values(m).filter(i=>i.due>0.009).sort((a,b)=>a.e.date.localeCompare(b.e.date));
+const owedBills=()=>oldest(supplierMap());
+/* The figure to show for an entry: the full bill where there is one */
+const mainAmt=e=>e.cat==="sale"?eBill(e):e.cat==="writeoff"||(e.cat==="creturn"&&!eAmt(e))?num(e.bill):CATS[e.cat]?.sb?eCost(e):eAmt(e);
 
 /* ---------- storage (Google Sheet) ---------- */
 const API_URL="https://script.google.com/macros/s/AKfycbwy-G-0iKQ8zoPWv2S18sMMT4cDIBbj8RRGVX3z5Ic35KN3dsCgUK8RldpPvmlSdAqQsg/exec";
@@ -786,8 +822,8 @@ async function removeEntry(id){
     catch(err){ setBanner(`<b>Undo didn't work</b>${esc(why(err,"","The entry is safe in the \"Deleted\" tab of your Google Sheet."))}`); window.scrollTo(0,0); }
   });
 }
-const linkedPays=e=>e&&e.cat==="sale"&&e.code?entries.filter(p=>p.cat==="custpay"&&p.inv===e.code):[];
-const payWarn=n=>`This bill has ${n} payment${n>1?"s":""} recorded. Delete ${n>1?"those payments":"that payment"} first, then the bill.`;
+const linkedPays=e=>e&&e.code?entries.filter(p=>p.inv===e.code&&LINKED.includes(p.cat)):[];
+const payWarn=n=>`This bill has ${n} linked ${n>1?"entries":"entry"} (payments or returns). Delete ${n>1?"those":"that"} first, then the bill.`;
 /* Sends only the settings that changed, and only once your real settings are known. */
 async function putSettings(part){
   if(mode!=="db") throw new Error("NOTLOADED");
@@ -842,32 +878,43 @@ const cityVal=()=>$("city").value==="Other"?($("cityOther").value.trim()||"Other
 
 function setCat(k,soft){
   const c=CATS[k];
-  if(!soft&&cat==="custpay"&&k!=="custpay") dropAuto(c.party!=="Customer");
+  if(!soft&&k!==cat&&LINKED.includes(cat)) dropAuto(c.party!==CATS[cat].party);
   cat=k;
   if(!soft) clearFormErr();
   document.querySelectorAll(".chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===k));
   $("typeName").textContent=c.label; $("typeDir").textContent=DIRNAME[c.dir]; $("typeDot").className="dot "+c.dir;
-  $("amtLabel").textContent = k==="sale"?"Paid today (leave empty if nothing)":k==="transfer"?"Amount moved":c.dir==="in"?"Amount received":"Amount paid";
+  $("amtLabel").textContent = k==="sale"?"Paid today (leave empty if nothing)":k==="transfer"?"Amount moved":k==="creturn"?"Money given back (leave empty if none)":c.sb?"Paid now":c.dir==="in"?"Amount received":"Amount paid";
   $("partyRow").classList.toggle("hidden",!c.party);
   $("partyLabel").textContent=c.party==="Customer"?"Customer name":(c.party||"");
   $("mobileRow").classList.toggle("hidden",k!=="sale"); $("firmRow").classList.toggle("hidden",k!=="sale");
-  $("invRow").classList.toggle("hidden",k!=="custpay");
+  $("invRow").classList.toggle("hidden",!LINKED.includes(k));
+  $("totRow").classList.toggle("hidden",!(c.sb||k==="creturn"||k==="writeoff")); $("amtRow").classList.toggle("hidden",k==="writeoff");
+  $("totLabel").textContent=k==="creturn"?"Value returned or taken off the bill":k==="writeoff"?"Amount they won't pay":"Full bill amount";
+  $("total").placeholder=c.sb?"Only if you still owe some":"0"; if(!soft&&!c.sb&&k!=="creturn"&&k!=="writeoff") $("total").value="";
+  $("cur").disabled=k==="creturn"||k==="writeoff"; totHint();
   $("locRow").classList.toggle("hidden",!c.loc);
   $("itemsRow").classList.toggle("hidden",k!=="sale");
   $("qtyRow").classList.toggle("hidden",!c.items);
   $("sbRow").classList.toggle("hidden",!c.sb);
-  $("accRow").classList.toggle("hidden",k==="transfer");
+  $("accRow").classList.toggle("hidden",k==="transfer"||k==="writeoff");
   $("moveRow").classList.toggle("hidden",k!=="transfer"); $("recvRow").classList.toggle("hidden",k!=="transfer"); recvSync();
   $("accLabel").textContent=c.dir==="in"?"Received in":"Paid from";
   const names=[...new Set(entries.filter(e=>CATS[e.cat]&&CATS[e.cat].party===c.party&&e.party).map(e=>e.party))].sort();
   $("partyList").innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("");
   $("refList").innerHTML=[...new Set(entries.map(e=>e.ref).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">`).join("");
   if(k==="sale"&&!$("itemLines").children.length) addLine();
-  if(k==="custpay"){ if(soft) fillInvoices($("inv").value||wantInv); else fillInvoices(); }
+  if(LINKED.includes(k)){ if(soft) fillInvoices($("inv").value||wantInv); else fillInvoices(); }
 }
 /* "More details" opens by itself when something in it is filled in */
 function syncMore(){ $("moreBox").open=["firm","address","ref","note"].some(i=>$(i).value.trim()&&!(cat!=="sale"&&(i==="firm"||i==="address"))); }
 function amtHint(){ const t=$("amount").value, a=readAmt(t); $("amtHint").textContent=!t.trim()?"":a===null?"Type numbers only, for example 1500 or 1,500.50":a>=1000?"= "+fmt(a,$("cur").value):""; }
+/* Under the full bill amount: what is still owed after this entry */
+function totHint(){ const c=CATS[cat], C=$("cur").value, t=readAmt($("total").value), a=readAmt($("amount").value); let h="";
+  if($("total").value.trim()&&t===null) h="Type numbers only, for example 1500 or 1,500.50.";
+  else if(c.sb&&t>0&&a!==null) h=a>t+0.009?"This is less than the amount paid now.":t-a>0.009?`You still owe ${fmt(t-a,C)}. It will show under "Bills you have to pay".`:"Fully paid.";
+  else if(cat==="writeoff") h="It stops showing as owed and counts as a loss.";
+  $("totHint").textContent=h; }
+["total","amount"].forEach(i=>$(i).addEventListener("input",totHint)); $("cur").addEventListener("change",totHint);
 function dateHint(){ const d=$("date").value; $("dateHint").textContent=d>today()?"This date is in the future.":""; }
 $("amount").addEventListener("input",amtHint); $("cur").addEventListener("change",amtHint); $("date").addEventListener("change",dateHint);
 
@@ -914,18 +961,18 @@ function lastFor(name,role){
 }
 let autoName="";
 function onParty(){
-  const c=CATS[cat]; if(!c.party||editingId) { if(cat==="custpay") fillInvoices($("inv").value); return; }
+  const c=CATS[cat]; if(!c.party||editingId) { if(LINKED.includes(cat)) fillInvoices($("inv").value); return; }
   const nm=$("party").value.trim().toLowerCase();
   if(nm===autoName){ return; }
   const last=lastFor($("party").value,c.party);
   if(last){
     autoName=nm;
     if(c.loc&&last.country) setCountry(last.country,last.city);
-    if(cat!=="custpay"&&cat!=="transfer"&&last.cur){ $("cur").value=eCur(last); calcBill(); }
+    if(!LINKED.includes(cat)&&cat!=="transfer"&&last.cur){ $("cur").value=eCur(last); calcBill(); }
     if(cat==="sale"&&last.mobile) fillMobile(last.mobile);
     if(cat==="sale"){ if(last.firm&&!$("firm").value) $("firm").value=last.firm; if(last.address&&!$("address").value) $("address").value=last.address; syncMore(); }
   }
-  if(cat==="custpay") fillInvoices();
+  if(LINKED.includes(cat)) fillInvoices();
 }
 function growNote(){const t=$("note");t.style.height="auto";t.style.height=Math.max(104,t.scrollHeight+2)+"px"}
 $("note").addEventListener("input",growNote);
@@ -942,34 +989,37 @@ function recvSync(){
 }
 ["amount","received","date"].forEach(i=>$(i).addEventListener("input",recvSync)); $("cur").addEventListener("change",recvSync);
 /* What the chosen bill filled in, so it can be swapped or cleared without touching what the owner typed. "?" = no bill chosen yet. */
-let autoPay={party:"",amount:""};
+let autoPay={party:"",amount:"",total:""};
 function dropAuto(party){
   if(autoPay.amount!==""&&$("amount").value===autoPay.amount) $("amount").value="";
+  if(autoPay.total&&$("total").value===autoPay.total) $("total").value="";
   if(party&&autoPay.party&&$("party").value===autoPay.party){ $("party").value=""; autoName=""; }
-  autoPay={party:party?"":autoPay.party,amount:""};
+  autoPay={party:party?"":autoPay.party,amount:"",total:""};
 }
 function fillInvoices(keep){
-  const name=$("party").value.trim().toLowerCase(), map=invoiceMap();
+  const name=$("party").value.trim().toLowerCase(), map=billsFor(cat), sup=cat==="suppay";
   const cur=entries.find(x=>x.id===editingId);
-  const list=Object.values(map).filter(i=>(!name||(i.e.party||"").toLowerCase()===name)&&(i.due>0.009||(cur&&cur.inv===i.code)));
-  $("inv").innerHTML=list.length?`<option value="?">Choose a bill</option>`+list.map(i=>`<option value="${esc(i.code)}">${esc(i.code)} · ${esc(i.e.party)} · due ${fmt(i.due,eCur(i.e))}</option>`).join("")+`<option value="">Not linked to a bill</option>`
-    :`<option value="">No unpaid bills${name?" for this customer":""}</option>`;
+  const list=Object.values(map).filter(i=>(!name||(i.e.party||"").toLowerCase()===name)&&((cat==="creturn"?i.ret<i.bill-0.009||i.over:i.due>0.009)||(cur&&cur.inv===i.code))).sort((a,b)=>cat==="creturn"?b.e.date.localeCompare(a.e.date):0);
+  $("inv").innerHTML=list.length?`<option value="?">Choose a bill</option>`+list.map(i=>`<option value="${esc(i.code)}">${esc(i.code)} · ${esc(i.e.party)} · ${i.due>0.009?"due "+fmt(i.due,eCur(i.e)):i.over?"overpaid "+fmt(i.over,eCur(i.e)):"paid"}</option>`).join("")+(cat==="custpay"?`<option value="">Not linked to a bill</option>`:"")
+    :`<option value="">${cat==="creturn"?"No bills":"No unpaid bills"}${name?" for this "+(sup?"supplier":"customer"):""}</option>`;
   if(list.length) $("inv").value=keep===""||list.some(i=>i.code===keep)?keep:name&&list.length===1&&keep===undefined?list[0].code:"?";
   onInv(keep===undefined);
 }
 function onInv(setAmount){
-  const i=invoiceMap()[$("inv").value];
+  const i=billsFor(cat)[$("inv").value];
   if(setAmount) dropAuto(!!i&&autoPay.party!==(i.e.party||""));
   if(!i){$("invHint").textContent="";return}
-  $("invHint").textContent=`Bill total ${fmt(i.bill,eCur(i.e))} · paid ${fmt(i.paid,eCur(i.e))} · due ${fmt(i.due,eCur(i.e))}`;
+  $("invHint").textContent=`Bill total ${fmt(i.bill,eCur(i.e))} · paid ${fmt(i.paid,eCur(i.e))} · ${i.ret>0.009?"returned "+fmt(i.ret,eCur(i.e))+" · ":""}${i.over?"overpaid "+fmt(i.over,eCur(i.e)):"due "+fmt(i.due,eCur(i.e))}`;
   if(!$("party").value.trim()){ $("party").value=autoPay.party=i.e.party||""; autoName=autoPay.party.trim().toLowerCase(); }
-  if(setAmount){ $("cur").value=eCur(i.e); if(!$("amount").value&&i.due>0){ $("amount").value=i.due; autoPay.amount=$("amount").value; } }
+  if(cat==="creturn"||cat==="writeoff") $("cur").value=eCur(i.e);
+  if(setAmount){ $("cur").value=eCur(i.e); if(cat==="writeoff"){ if(!$("total").value&&i.due>0) autoPay.total=$("total").value=String(i.due); } else if(cat==="creturn"){ if(!$("amount").value&&i.over) autoPay.amount=$("amount").value=String(i.over); } else if(!$("amount").value&&i.due>0){ $("amount").value=i.due; autoPay.amount=$("amount").value; } }
+  totHint();
 }
 $("inv").addEventListener("change",()=>onInv(true));
 
 function resetForm(keepCat){
-  ["received","amount","party","qty","ref","note","sbill","mobile","cityOther","firm","address","disc"].forEach(i=>$(i).value=""); $("discType").value="amt"; $("note").style.height="";
-  $("photo").value=""; pendingPhotos=[]; keptPhotos=[]; renderPhotos(); autoName=""; wantInv="?"; autoPay={party:"",amount:""}; attempt=null;
+  ["received","total","amount","party","qty","ref","note","sbill","mobile","cityOther","firm","address","disc"].forEach(i=>$(i).value=""); $("discType").value="amt"; $("note").style.height="";
+  $("photo").value=""; pendingPhotos=[]; keptPhotos=[]; renderPhotos(); autoName=""; wantInv="?"; autoPay={party:"",amount:"",total:""}; attempt=null;
   $("itemLines").innerHTML=""; $("mcc").value="971"; $("mobHint").textContent="";
   $("unit").value=""; $("date").value=today(); $("cur").value="AED";
   editingId=null; delArmed=false; clearFormErr(); openTypes(false);
@@ -991,12 +1041,12 @@ function editEntry(id){
   $("party").value=e.party||"";
   setCat(e.cat);
   $("formTitle").textContent="Editing "+(e.code||"entry"); $("v-add").classList.add("editing");
-  if(linkedPays(e).length){ $("typeChange").classList.add("hidden"); $("typeLock").textContent="The type is locked because payments are recorded against this bill."; } $("saveBtn").textContent="Update entry";
+  if(linkedPays(e).length){ $("typeChange").classList.add("hidden"); $("typeLock").textContent="The type is locked because payments or returns are linked to this bill."; } $("saveBtn").textContent="Update entry";
   $("delBtn").classList.remove("hidden"); $("cancelBtn").classList.remove("hidden");
   $("delBtn").setAttribute("aria-label","Delete entry "+(e.code||""));
   if(e.cat==="sale"){ $("itemLines").innerHTML=""; const its=items(e); if(its.length) its.forEach(addLine); else addLine({d:"Order",q:1,p:eBill(e)+eDisc(e)}); $("disc").value=eDisc(e)||""; $("discType").value="amt"; }
-  if(e.cat==="custpay") fillInvoices(e.inv||"");
-  $("cur").value=eCur(e); $("amount").value=r2(eAmt(e));
+  if(LINKED.includes(e.cat)) fillInvoices(e.inv||"");
+  $("cur").value=eCur(e); $("amount").value=eAmt(e)||CATS[e.cat]?.dir==="in"?r2(eAmt(e)):""; $("total").value=e.cat!=="sale"&&num(e.bill)>0?r2(num(e.bill)):""; totHint();
   if(e.mobile) fillMobile(e.mobile);
   $("firm").value=e.firm||""; $("address").value=e.address||"";
   setCountry(e.country||"UAE",e.city);
@@ -1007,10 +1057,10 @@ function editEntry(id){
   calcBill(); syncMore(); amtHint(); dateHint(); window.scrollTo(0,0);
 }
 /* From an unpaid bill straight to a filled-in payment */
-function payBill(code){
-  const i=invoiceMap()[code]; if(!i) return;
-  if(!editingId&&draftHasContent(draftData())&&!confirm("You have an unfinished entry. Replace it with this payment?")) return;
-  resetForm(); showView("add"); $("party").value=i.e.party; autoName=i.e.party.trim().toLowerCase(); setCat("custpay"); autoPay.party=i.e.party; fillInvoices(code); onInv(true); amtHint(); saveDraft();
+function payBill(code,type){
+  const sale=invoiceMap()[code], i=sale||supplierMap()[code]; if(!i) return; type=type||(sale?"custpay":"suppay");
+  if(!editingId&&draftHasContent(draftData())&&!confirm("You have an unfinished entry. Replace it?")) return;
+  resetForm(); showView("add"); $("party").value=i.e.party; autoName=i.e.party.trim().toLowerCase(); setCat(type); autoPay.party=i.e.party; fillInvoices(code); onInv(true); amtHint(); saveDraft();
 }
 $("cancelBtn").onclick=()=>{endEdit();showView("list",{keep:true})};
 $("delBtn").onclick=async()=>{
@@ -1054,10 +1104,10 @@ function draftData(){
   return {cat, party:$("party").value, mcc:$("mcc").value, mobile:$("mobile").value, firm:$("firm").value, address:$("address").value,
     inv:$("inv").value||wantInv, attempt, country, city:$("city").value, cityOther:$("cityOther").value,
     items:cat==="sale"?[...$("itemLines").children].map(r=>({d:r.querySelector(".d").value,q:r.querySelector(".q").value,p:r.querySelector(".p").value})):[],
-    disc:$("disc").value, discType:$("discType").value, amount:$("amount").value, cur:$("cur").value, qty:$("qty").value, unit:$("unit").value, sbill:$("sbill").value, date:$("date").value,
+    disc:$("disc").value, discType:$("discType").value, amount:$("amount").value, total:$("total").value, cur:$("cur").value, qty:$("qty").value, unit:$("unit").value, sbill:$("sbill").value, date:$("date").value,
     account:$("account").value, from:$("from").value, to:$("to").value, received:$("received").value, ref:$("ref").value, note:$("note").value, photos:pendingPhotos};
 }
-function draftHasContent(d){ return !!(d.party||d.amount||d.received||d.disc||d.note||d.sbill||d.ref||d.firm||d.address||d.mobile||d.qty||(d.photos&&d.photos.length)||(d.items||[]).some(i=>i.d||i.p)); }
+function draftHasContent(d){ return !!(d.party||d.amount||d.total||d.received||d.disc||d.note||d.sbill||d.ref||d.firm||d.address||d.mobile||d.qty||(d.photos&&d.photos.length)||(d.items||[]).some(i=>i.d||i.p)); }
 function saveDraft(){
   if(editingId||restoring||mode==="setup") return;
   try{
@@ -1082,15 +1132,15 @@ function restoreDraft(quiet){
     setCountry(d.country||"UAE", d.city==="Other"?(d.cityOther||"Other"):d.city);
     if(d.cat==="sale"){ $("itemLines").innerHTML=""; ((d.items&&d.items.length)?d.items:[{}]).forEach(it=>addLine(it)); $("disc").value=d.disc||""; $("discType").value=d.discType==="pct"?"pct":"amt"; }
     $("cur").value=d.cur||"AED";
-    if(d.cat==="custpay"){ wantInv=d.inv||""; fillInvoices(wantInv); }
+    if(LINKED.includes(d.cat)){ wantInv=d.inv||""; fillInvoices(wantInv); }
     attempt=d.attempt||null;
-    $("amount").value=d.amount||""; $("qty").value=d.qty||""; $("unit").value=d.unit||""; $("sbill").value=d.sbill||"";
+    $("amount").value=d.amount||""; $("total").value=d.total||""; $("qty").value=d.qty||""; $("unit").value=d.unit||""; $("sbill").value=d.sbill||"";
     $("date").value=d.date||today(); $("account").value=d.account||"Bank"; $("from").value=d.from||"Bank"; $("to").value=d.to||"Cash"; $("received").value=d.received||"";
     $("ref").value=d.ref||""; $("note").value=d.note||"";
-    const di=d.cat==="custpay"&&invoiceMap()[d.inv]; if(di&&String(di.due)===String(d.amount)) autoPay={party:di.e.party||"",amount:String(d.amount)};
+    const di=LINKED.includes(d.cat)&&billsFor(d.cat)[d.inv]; if(di) autoPay={party:di.e.party||"",amount:String(di.due)===String(d.amount)?String(d.amount):"",total:d.cat==="writeoff"&&String(di.due)===String(d.total)?String(d.total):""};
     pendingPhotos=Array.isArray(d.photos)?d.photos:[]; renderPhotos();
     autoName=(d.party||"").trim().toLowerCase();
-    growNote(); mobileHint(); calcBill(); syncMore(); amtHint(); dateHint(); recvSync();
+    growNote(); mobileHint(); calcBill(); syncMore(); amtHint(); dateHint(); recvSync(); totHint();
   }finally{ restoring=false; }
   return true;
 }
@@ -1105,10 +1155,10 @@ function blurAll(){const a=document.activeElement;if(a&&a!==document.body&&a.blu
 $("saveBtn").onclick=async()=>{
   blurAll(); clearFormErr();
   const c=CATS[cat], cur=$("cur").value, btn=$("saveBtn");
-  const unclear=[...(cat==="transfer"?[["amount",$("received")]]:[]),["amount",$("amount")],["disc",$("disc")],["qty",$("qty")]].filter(([k])=>k==="amount"||(k==="disc"?cat==="sale":c.items)).find(([,el])=>readAmt(el.value)===null);
+  const unclear=[...(cat==="transfer"?[["amount",$("received")]]:[]),["amount",$("amount")],...($("totRow").classList.contains("hidden")?[]:[["amount",$("total")]]),["disc",$("disc")],["qty",$("qty")]].filter(([k])=>k==="amount"||(k==="disc"?cat==="sale":c.items)).find(([,el])=>readAmt(el.value)===null);
   if(unclear) return formErr("Type numbers only, for example 1500 or 1,500.50.",unclear[1].id);
   if(cat==="sale"&&[...document.querySelectorAll("#itemLines .q,#itemLines .p")].some(el=>readAmt(el.value)===null)) return formErr("Check the item quantities and prices. Type numbers only.","itemLines");
-  const amount=inp($("amount").value);
+  const amount=cat==="writeoff"?0:inp($("amount").value), total=$("totRow").classList.contains("hidden")?0:inp($("total").value);
   const its=cat==="sale"?readItems():[];
   const bill=cat==="sale"?calcBill():null;
   if(cat==="sale"){
@@ -1116,31 +1166,44 @@ $("saveBtn").onclick=async()=>{
     if(!its.length||subTotal()<=0) return formErr("Add at least one item with a price.","itemLines");
     if(bill<=0) return formErr("The discount can't be the whole bill.","disc");
     if(amount>bill) return formErr("Paid today can't be more than the bill total.","amount");
-  } else if(amount<=0) return formErr(c.dir==="in"?"Add the amount received.":cat==="transfer"?"Add the amount moved.":"Add the amount paid.","amount");
-  if(c.party&&!$("party").value.trim()&&["custpay","fabric","lace","tailor"].includes(cat)) return formErr(`Add the ${c.party.toLowerCase()} name.`,"party");
+  } else if(c.sb&&total>0){
+    if(amount>total+0.009) return formErr("The full bill amount can't be less than what you paid now.","total");
+  } else if(cat==="creturn"){ if(amount<=0&&total<=0) return formErr("Add the value returned, or the money given back.","total");
+  } else if(cat==="writeoff"){ if(total<=0) return formErr("Add the amount they won't pay.","total");
+  } else if(amount<=0) return formErr(c.dir==="in"?"Add the amount received.":cat==="transfer"?"Add the amount moved.":c.sb?"Add the amount paid now. If you haven't paid yet, fill in the full bill amount.":"Add the amount paid.","amount");
+  if(c.party&&!$("party").value.trim()&&[...LINKED,"fabric","lace","tailor"].includes(cat)||(c.party&&c.sb&&total-amount>0.009&&!$("party").value.trim())) return formErr(`Add the ${c.party.toLowerCase()} name.`,"party");
+  const linked=LINKED.includes(cat), date=$("date").value||today(), was0=entries.find(x=>x.id===editingId), chosen=linked?billsFor(cat)[$("inv").value]:null;
   if(cat==="custpay"&&$("inv").value==="?") return formErr('Choose which bill this payment is for, or pick "Not linked to a bill".',"inv");
-  if(cat==="custpay"&&$("inv").value){const i=invoiceMap()[$("inv").value];const prev=entries.find(x=>x.id===editingId);
-    const allowed=i?i.due+(prev&&prev.inv===i.code?conv(eAmt(prev),eCur(prev),eCur(i.e),prev.date):0):Infinity;
-    if(i&&conv(amount,cur,eCur(i.e),$("date").value||today())>allowed+0.009) return formErr(`That's more than the ${fmt(allowed,eCur(i.e))} due on this bill.`,"amount");}
+  if(linked&&cat!=="custpay"&&!chosen) return formErr($("inv").value==="?"?"Choose which bill this is for.":cat==="suppay"?"There is no unpaid bill for this name. To record something you bought and paid for, choose Fabric, Lace or Tailor instead.":"There is no bill for this name. Check the customer name.","inv");
+  if(chosen){
+    // What the bill looks like without this entry (matters when editing)
+    const i=chosen, C=eCur(i.e), same=was0&&was0.inv===i.code&&was0.cat===cat, x=(n,c0,d)=>conv(num(n),c0,C,d), old=k=>same?x(was0[k],eCur(was0),was0.date):0, a=x(amount,cur,date), t=x(total,cur,date);
+    if(cat==="custpay"||cat==="suppay"){ const max=Math.max(0,r2(i.due+old("amount"))); if(a>max+0.009) return formErr(`That's more than the ${fmt(max,C)} due on this bill.`,"amount"); }
+    if(cat==="writeoff"){ const max=Math.max(0,r2(i.due+old("bill"))); if(t>max+0.009) return formErr(`That's more than the ${fmt(max,C)} due on this bill.`,"total"); }
+    if(cat==="creturn"){ const left=r2(i.bill-i.ret+old("bill")), back=Math.max(0,r2(t-(i.due+old("bill")-old("amount"))));
+      if(t>left+0.009) return formErr(`That's more than the ${fmt(left,C)} left on this bill.`,"total");
+      if(a>back+0.009) return formErr(back>0?`They have overpaid by ${fmt(back,C)} after this return, so don't give back more than that.`:"They still owe money on this bill, so there is nothing to give back. Leave this empty.","amount"); }
+  }
+  if(c.sb&&editingId&&linkedPays(was0).length){ const m=supplierMap()[was0.code], later=m?m.paid-eAmt(was0):0; if(total<=0) return formErr("Keep the full bill amount. Payments are linked to it.","total"); if(cur!==eCur(was0)) return formErr("The currency can't change because payments are linked to this bill.","cur"); if(amount+later>total+0.009) return formErr(`Together with later payments this is more than the bill. ${fmt(later,cur)} was paid later.`,"total"); }
   const received=cat==="transfer"?inp($("received").value):0;
   if(cat==="transfer"&&$("from").value===$("to").value&&!(received>0)) return formErr(`Choose two different accounts, or add the amount received in ${otherCur(cur)}.`,"to");
   const prev=editingId?entries.find(x=>x.id===editingId):null;
-  const invE=cat==="custpay"?invoiceMap()[$("inv").value]?.e:null;
+  const invE=chosen?.e;
   const e={
     id: editingId || (attempt=attempt||{id:newId(),seen:[]}).id,
     code: prev?.code||"",
     cat, dir:c.dir, date:$("date").value||today(), amount:r2(amount), cur,
     party:c.party?$("party").value.trim():"", qty:c.items?(inp($("qty").value)||null):null, unit:c.items?$("unit").value:"",
-    account:cat==="transfer"?"":$("account").value, from:cat==="transfer"?$("from").value:"", to:cat==="transfer"?$("to").value:"",
+    account:cat==="transfer"||cat==="writeoff"?"":$("account").value, from:cat==="transfer"?$("from").value:"", to:cat==="transfer"?$("to").value:"",
     ref:$("ref").value.trim(), note:$("note").value.trim(), updated:new Date().toISOString(),
     country:c.loc?country:(invE?.country||"UAE"), city:c.loc?cityVal():(invE?.city||""),
     sbill:c.sb?$("sbill").value.trim():"", photo:"",
     mobile:cat==="sale"?readMobile():"",
     firm:cat==="sale"?$("firm").value.trim():"", address:cat==="sale"?$("address").value.trim():"",
-    items:cat==="sale"?JSON.stringify(its):"", inv:cat==="custpay"?$("inv").value:"", pdf:prev?.pdf||""
+    items:cat==="sale"?JSON.stringify(its):"", inv:linked?$("inv").value:"", pdf:prev?.pdf||""
   };
   e.received=received>0?r2(received):"";
-  if(cat==="sale"){ e.bill=r2(bill); e.discount=discAmt()||""; } else e.discount="";
+  if(cat==="sale"){ e.bill=r2(bill); e.discount=discAmt()||""; } else { e.discount=""; e.bill=total>0?r2(total):""; }
   const was=editingId, opt=was?{isNew:false,seen:[prev.updated,...(prev._sent||[])]}:{isNew:true,seen:[...attempt.seen]};
   if(was) (prev._sent=prev._sent||[]).push(e.updated); else { attempt.seen.push(e.updated); saveDraft(); }
   busy(btn,true);
@@ -1156,8 +1219,8 @@ $("saveBtn").onclick=async()=>{
       e.photo=keptPhotos.join("\n");
     }
     btn.textContent="Saving…";
-    const before=e.inv&&invoiceMap()[e.inv]?.status, code=await putEntry(e,opt), bill=e.inv&&invoiceMap()[e.inv];
-    if(bill&&bill.status==="Paid"&&before!=="Paid") toast(`${bill.e.party||"Customer"} has paid in full`,null,null,"gold");
+    const find=()=>e.inv&&billsFor(cat)[e.inv], before=find()?.status, code=await putEntry(e,opt), bill=find();
+    if((cat==="custpay"||cat==="suppay")&&bill&&bill.status==="Paid"&&before!=="Paid") toast(cat==="suppay"?`${bill.e.party||"This bill"} is fully paid`:`${bill.e.party||"Customer"} has paid in full`,null,null,"gold");
     else toast((was?"Updated ":"Saved as ")+code,null,null,"ok");
     if(was){ endEdit(); showView("list",{keep:true}); } else { clearDraft(); resetForm(true); saveDraft(); window.scrollTo(0,0); }
   }catch(err){ saveDraft(); formErr(why(err,"Not saved.","Tap Save again.")); }
@@ -1191,23 +1254,37 @@ function flows(list,to=D){
   const inn=sum(list.filter(e=>e.dir==="in"),e=>v(e,to)), out=sum(list.filter(e=>e.dir==="out"),e=>v(e,to));
   return {inn,out,net:inn-out};
 }
-function pl(list,to=D){
-  const by=k=>sum(list.filter(e=>e.cat===k),e=>k==="sale"?vb(e,to):v(e,to));
-  const sales=by("sale"), otherIn=by("otherin");
-  const making=MAKING.reduce((a,k)=>a+by(k),0), exp=EXPENSES.reduce((a,k)=>a+by(k),0), setup=by("setup");
-  return {sales,otherIn,fabric:by("fabric"),lace:by("lace"),tailor:by("tailor"),making,gross:sales-making,exp,setup,net:sales+otherIn-making-exp-setup};
+/* Stock: the value typed in for a month end (settings "stock_2026-11", in AED). Profit then counts only what was used up.
+   Needs the count at the end of the period and at the end of the month before it; otherwise everything bought is the cost. */
+const stockAt=m=>{ const x=settings["stock_"+m]; return x===undefined||x===null||x===""?null:num(x); };
+function stockChange(g,key,to=D){
+  if(g==="week"||!entries.length) return null;
+  const first=months().pop(), now=thisMonth(), from=g==="month"?key:g==="year"?key+"-01":first;
+  let end=g==="month"?key:g==="year"?key+"-12":now; if(end>now) end=now;
+  while(g!=="month"&&end>from&&stockAt(end)===null) end=pshift(end,"month",-1);
+  const close=stockAt(end); if(close===null) return null;
+  const before=pshift(from<first?first:from,"month",-1), open=stockAt(before)??(first>=from?0:null); if(open===null) return null;
+  const c=(x,m)=>conv(x,"AED",to,m+"-01");
+  return {open:c(open,before),close:c(close,end),end,add:c(close,end)-c(open,before)};
+}
+function pl(list,to=D,stock=null){
+  const by=(k,f)=>sum(list.filter(e=>e.cat===k),e=>conv(f(e),eCur(e),to,e.date)), full=e=>num(e.bill);
+  const billed=by("sale",eBill), returns=by("creturn",full), sales=billed-returns, lost=by("writeoff",full), otherIn=by("otherin",eAmt);
+  const bought=MAKING.reduce((a,k)=>a+by(k,eCost),0), stockAdd=stock?stock.add:0, making=bought-stockAdd;
+  const exp=EXPENSES.reduce((a,k)=>a+by(k,eCost),0), setup=by("setup",eCost);
+  return {billed,returns,sales,lost,otherIn,fabric:by("fabric",eCost),lace:by("lace",eCost),tailor:by("tailor",eCost),stockAdd,making,gross:sales-making,exp,setup,net:sales+otherIn-making-exp-setup-lost};
 }
 /* What is in each account, AED and INR kept apart so it can be checked against a bank statement */
 function balancesByCur(){
   const b={}; ["Bank","Cash","Card"].forEach(a=>{ b[a]={AED:0,INR:0}; b[a][settings["open"+a+"Cur"]||"AED"]=num(settings["open"+a])*(a==="Card"?-1:1); });
   const add=(a,c,x)=>{ (b[a]=b[a]||{AED:0,INR:0})[c]+=x; };
   entries.forEach(e=>{ const x=eAmt(e), c=eCur(e);
-    if(e.dir==="in") add(e.account,c,x); else if(e.dir==="out") add(e.account,c,-x);
+    if(e.dir==="in") add(e.account,c,x); else if(e.dir==="out"){ if(x) add(e.account,c,-x); }
     else { add(e.from,c,-x); num(e.received)>0?add(e.to,otherCur(c),num(e.received)):add(e.to,c,x); } });
   return b;
 }
 function balances(to=D){ const b=balancesByCur(), o={}; Object.keys(b).forEach(a=>{ o[a]=conv(b[a].AED,"AED",to)+conv(b[a].INR,"INR",to); }); return o; }
-const openInvoices=()=>Object.values(invoiceMap()).filter(i=>i.due>0.009).sort((a,b)=>a.e.date.localeCompare(b.e.date));
+const openInvoices=()=>oldest(invoiceMap());
 const months=()=>[...new Set(entries.map(e=>e.date.slice(0,7)))].sort().reverse();
 
 /* ---------- PDF bill – made on the phone, works offline ---------- */
@@ -1317,7 +1394,7 @@ function billPdf(i){
   const d=pdfDoc(), L=40, R=d.W-40, B=d.H-56;
   try{ const bin=atob(LOGO.split(",")[1]), info=jpegInfo(bin); if(info) d.img={...info,bin}; }catch(x){}
   const lbl=(x,y,t,o={})=>d.text(x,y,t.toUpperCase(),{size:8,font:"b",color:PAL.muted,cs:1,...o});
-  const st=i.status, stc=st==="Paid"?[PAL.green,PAL.greenSoft]:st==="Part paid"?[PAL.amber,PAL.amberSoft]:[PAL.red,PAL.redSoft];
+  const st=i.status, stc=i.due<=0.009?[PAL.green,PAL.greenSoft]:st==="Part paid"?[PAL.amber,PAL.amberSoft]:[PAL.red,PAL.redSoft];
   const due=Math.max(0,i.due);
   d.page();
   // Header: logo, name, the only place the Instagram and website links appear
@@ -1341,8 +1418,8 @@ function billPdf(i){
   if(e.mobile){d.text(L,y,fmtMobile(e.mobile),{size:10,color:PAL.muted});y+=13.5}
   const bw=200, bx=R-bw, by=152;
   d.rect(bx,by,bw,62,{fill:due>0?PAL.mintSoft:PAL.greenSoft,r:10});
-  lbl(bx+16,by+20,due>0?"Balance due":"Paid in full",{color:due>0?PAL.mintDark:PAL.green});
-  d.text(bx+16,by+46,money(due>0?due:i.paid),{size:20,font:"b",color:due>0?PAL.mintDark:PAL.green});
+  lbl(bx+16,by+20,due>0?"Balance due":st==="Paid"?"Paid in full":"Nothing to pay",{color:due>0?PAL.mintDark:PAL.green});
+  d.text(bx+16,by+46,money(due>0||st!=="Paid"?due:i.paid-i.refund),{size:20,font:"b",color:due>0?PAL.mintDark:PAL.green});
   y=Math.max(y,by+62)+18;
   // Items
   const xQ=372, xP=462, xA=R-10;
@@ -1365,7 +1442,7 @@ function billPdf(i){
   // Totals (right) and payments received (left)
   const pays=[{date:e.date,a:eAmt(e)},...i.pays.map(p=>({date:p.date,a:conv(eAmt(p),eCur(p),C,p.date)}))].filter(p=>p.a>0).sort((a,b)=>a.date.localeCompare(b.date));
   const rows=[]; if(eDisc(e)>0) rows.push(["Subtotal",money(i.bill+eDisc(e))],["Discount","- "+money(eDisc(e)),PAL.red]);
-  rows.push(["Total",money(i.bill),PAL.ink,true],["Paid",money(i.paid)]);
+  rows.push(["Total",money(i.bill),PAL.ink,true],...(i.ret>0.009?[["Returned / reduced","- "+money(i.ret)]]:[]),...(i.lost>0.009?[["Adjustment","- "+money(i.lost)]]:[]),["Paid",money(i.paid)],...(i.refund>0.009?[["Refunded","- "+money(i.refund)]]:[]));
   const need=Math.max(rows.length*20+36,pays.length?pays.length*17+28:0);
   if(y+16+need>B) newPage();
   y+=16; const top=y, tx=R-220;
@@ -1438,7 +1515,7 @@ async function flushBillQueue(){
 }
 function billText(e){
   const i=invoiceMap()[e.code||e.id], C=eCur(e);
-  return `Hi ${e.party}, thank you for your order with ZJ Ridas.\nBill ${i.code}\nTotal: ${fmt(i.bill,C)}${eDisc(e)>0?" (after "+fmt(eDisc(e),C)+" discount)":""}\nPaid: ${fmt(i.paid,C)}\nBalance due: ${fmt(Math.max(0,i.due),C)}\n\nKnow more about ZJ Ridas: ${SITE_TXT}`;
+  return `Hi ${e.party}, thank you for your order with ZJ Ridas.\nBill ${i.code}\nTotal: ${fmt(i.bill,C)}${eDisc(e)>0?" (after "+fmt(eDisc(e),C)+" discount)":""}${i.ret>0.009?"\nReturned / reduced: "+fmt(i.ret,C):""}\nPaid: ${fmt(i.paid,C)}${i.refund>0.009?"\nRefunded: "+fmt(i.refund,C):""}\nBalance due: ${fmt(Math.max(0,i.due),C)}\n\nKnow more about ZJ Ridas: ${SITE_TXT}`;
 }
 function waLink(e,url){
   return "https:\/\/wa.me/"+normMobile(e.mobile)+"?text="+encodeURIComponent(billText(e)+(url?"\n\nView your bill: "+url:""));
@@ -1468,19 +1545,20 @@ function avatar(name){
 function entryCard(e,inv,newDay){
   const c=CATS[e.cat]||{label:e.cat}, sign=e.dir==="in"?"+ ":e.dir==="out"?"– ":"", open=openRow===e.id;
   const who=e.cat==="transfer"?moveText(e):(e.party||c.label);
-  const i=e.cat==="sale"?inv[e.code||e.id]:null;
-  const badge=!i?"":i.over?`<span class="badge Over">Overpaid by ${fmt(i.over,eCur(e))}</span>`:`<span class="badge ${i.status.split(" ")[0]}">${i.status}${i.status==="Part paid"?" · due "+fmt(i.due,eCur(e)):""}</span>`;
+  const i=inv[e.code||e.id]||null;
+  const badge=!i?"":i.over?`<span class="badge Over">Overpaid by ${fmt(i.over,eCur(e))}</span>`:`<span class="badge ${i.status.split(" ")[0]}">${i.status}${i.status==="Part paid"?(e.cat==="sale"?" · due ":" · you owe ")+fmt(i.due,eCur(e)):""}</span>`;
   // A bill shows its total; the money received so far is in the details
-  const amt=e.cat==="sale"?`<span class="amt">${fmt(eBill(e),eCur(e))}</span>`:`<span class="amt ${e.dir}">${sign}${fmt(eAmt(e),eCur(e))}</span>`;
+  const amt=e.cat==="sale"||!eAmt(e)||(i&&i.due>0.009)?`<span class="amt">${fmt(mainAmt(e),eCur(e))}</span>`:`<span class="amt ${e.dir}">${sign}${fmt(eAmt(e),eCur(e))}</span>`;
   const label=esc(e.code||who), id=esc(e.id), dd=pd(e.date);
   let more="";
   if(open){
-    const pays=linkedPays(e);
-    const rows=[["Entry no.",e.code],["Date",dd.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})],["Paid on the day",e.cat==="sale"?fmt(eAmt(e),eCur(e)):""],["Paid so far",i&&pays.length?fmt(i.paid,eCur(e))+" ("+pays.length+" more payment"+(pays.length>1?"s":"")+")":""],["Received",num(e.received)>0?fmt(num(e.received),otherCur(eCur(e))):""],["Real rate",num(e.received)>0&&eAmt(e)>0?"1 AED = "+(eCur(e)==="AED"?num(e.received)/eAmt(e):eAmt(e)/num(e.received)).toFixed(2)+" INR":""],["For bill",e.inv],["Account",e.cat==="transfer"?"":e.account],["Place",[e.city,e.country].filter(Boolean).join(", ")],
+    const pays=i?i.pays:[];
+    const rows=[["Entry no.",e.code],["Date",dd.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})],["Full bill",e.cat!=="sale"&&i?fmt(i.bill,eCur(e)):""],["Paid on the day",i?fmt(eAmt(e),eCur(e)):""],["Paid so far",i&&pays.length?fmt(i.paid,eCur(e))+" ("+pays.length+" more payment"+(pays.length>1?"s":"")+")":""],["Received",num(e.received)>0?fmt(num(e.received),otherCur(eCur(e))):""],["Real rate",num(e.received)>0&&eAmt(e)>0?"1 AED = "+(eCur(e)==="AED"?num(e.received)/eAmt(e):eAmt(e)/num(e.received)).toFixed(2)+" INR":""],["Returned / reduced",i&&i.ret>0.009?fmt(i.ret,eCur(e)):e.cat==="creturn"&&num(e.bill)?fmt(num(e.bill),eCur(e)):""],["Refunded",i&&i.refund>0.009?fmt(i.refund,eCur(e)):e.cat==="creturn"&&eAmt(e)?fmt(eAmt(e),eCur(e)):""],["Won't be paid",i&&i.lost>0.009?fmt(i.lost,eCur(e)):""],["For bill",e.inv||(e.cat==="custpay"?"Not linked to a bill":"")],["Account",e.cat==="transfer"?"":e.account],["Place",[e.city,e.country].filter(Boolean).join(", ")],
       ["Quantity",e.qty?`${e.qty} ${e.unit||""}`.trim():""],["Items",e.cat==="sale"?items(e).map(t=>`${t.q}× ${t.d}`).join(", "):""],["Discount",eDisc(e)?fmt(eDisc(e),eCur(e)):""],["Mobile",e.mobile?fmtMobile(e.mobile):""],["Supplier bill no.",e.sbill],["Ref",e.ref],["Note",e.note]].filter(r=>r[1]);
     more=`<div class="more"><div class="lines">${rows.map(([k,x])=>`<div><span class="note">${k}</span><span style="text-align:right;overflow-wrap:anywhere">${esc(x)}</span></div>`).join("")}</div>
     <div class="acts">${e.cat==="sale"?`<button type="button" class="btn sm wa" data-act="bill" data-id="${id}">Send bill</button>`:""}
-    ${i&&i.due>0.009&&e.code?`<button type="button" class="btn sm" data-act="pay" data-id="${id}">Record payment</button>`:""}
+    ${i&&i.due>0.009&&e.code?`<button type="button" class="btn sm" data-act="pay" data-id="${id}">${e.cat==="sale"?"Record payment":"Pay this bill"}</button>`:""}
+    ${e.cat==="sale"&&e.code&&i&&(i.ret<i.bill-0.009||i.over)?`<button type="button" class="btn sm secondary" data-act="ret" data-id="${id}">Return</button>`:""}
     ${photoUrls(e).filter(u=>/^https:/.test(u)).map((u,k,a)=>`<a class="btn sm secondary" href="${esc(u)}" target="_blank" rel="noopener">${a.length>1?"Photo "+(k+1):"Bill photo"}</a>`).join("")}
     <button type="button" class="btn sm secondary" data-act="edit" data-id="${id}" aria-label="Edit ${label}">Edit</button>
     <span class="spacer"></span>
@@ -1488,11 +1566,12 @@ function entryCard(e,inv,newDay){
   }
   const extra=(cardErr[e.id]?`<div class="err" role="alert">${esc(cardErr[e.id])}</div>`:"")+billBox(e);
   return `<div class="entry"><button type="button" class="head" data-act="open" data-id="${id}" aria-expanded="${open}"><span class="dt">${newDay?`<b>${dd.getDate()}</b>${dd.toLocaleString("en-US",{weekday:"short"})}`:`<span class="vh">${dd.getDate()}</span>`}</span>
-    ${(e.cat==="sale"||e.cat==="custpay")&&e.party?avatar(e.party):`<span class="ic ${e.dir}">${icon(e.cat)}</span>`}<span><span class="who">${esc(who)}</span><span class="what">${badge||esc(e.party||e.cat==="transfer"?c.label:e.code||"")}</span></span>${amt}</button>${more}${extra?`<div class="more">${extra}</div>`:""}</div>`;
+    ${c.party==="Customer"&&e.party?avatar(e.party):`<span class="ic ${e.dir}">${icon(e.cat)}</span>`}<span><span class="who">${esc(who)}</span><span class="what">${badge||esc(e.party||e.cat==="transfer"?c.label:e.code||"")}</span></span>${amt}</button>${more}${extra?`<div class="more">${extra}</div>`:""}</div>`;
 }
 /* Opens Entries showing exactly what was tapped on the dashboard */
 function openFocus(o){ focusOn=o; $("fMonth").value=""; $("fType").value=o.type||""; $("fSearch").value=""; shown=20; openRow=null; showView("list"); }
 const inFocus=e=>!focusOn||((!focusOn.g||focusOn.g==="all"||pkey(e.date,focusOn.g)===focusOn.key)&&(!focusOn.cat||e.cat===focusOn.cat));
+const invCodes=()=>new Set(entries.filter(e=>e.cat==="sale").map(e=>e.code));
 function renderList(){
   fillMonthSelect($("fMonth"));
   const m=$("fMonth").value, t=$("fType").value;
@@ -1500,11 +1579,13 @@ function renderList(){
   $("focusBar").innerHTML=focusOn?`<div class="focus"><span>${esc(focusOn.label)}</span><button type="button" data-unfocus>Clear</button></div>`:"";
   const n=(m?1:0)+(t&&!["bills","unpaid","supplier"].includes(t)?1:0); $("fMore").textContent=n?`Filter (${n})`:"Filter"; $("fMore").setAttribute("aria-pressed",n>0);
   if(!cacheAt){ $("listTotals").innerHTML=""; $("list").innerHTML=`<div class="empty">${mode==="error"?"Your entries haven't loaded yet. They are safe in your Google Sheet.":"Loading your entries…"}</div>`; return; }
-  const q=$("fSearch").value.trim().toLowerCase(), inv=invoiceMap();
+  const q=$("fSearch").value.trim().toLowerCase(), inv={...invoiceMap(),...supplierMap()};
   let l=entries.filter(e=>(!m||e.date.startsWith(m))&&inFocus(e));
   if(t==="in"||t==="out") l=l.filter(e=>e.dir===t);
   if(t==="bills") l=l.filter(e=>e.cat==="sale");
   if(t==="unpaid") l=l.filter(e=>e.cat==="sale"&&inv[e.code||e.id]?.due>0.009);
+  if(t==="owe") l=l.filter(e=>e.cat!=="sale"&&inv[e.code||e.id]?.due>0.009);
+  if(t==="nolink") { const have=invCodes(); l=l.filter(e=>e.cat==="custpay"&&!have.has(e.inv)); }
   if(t==="supplier") l=l.filter(e=>e.cat==="fabric"||e.cat==="lace");
   if(t==="tailor") l=l.filter(e=>e.cat==="tailor");
   if(t==="bank"||t==="cash"){const a=t==="bank"?"Bank":"Cash";l=l.filter(e=>e.account===a||e.from===a||e.to===a)}
@@ -1537,6 +1618,7 @@ $("list").addEventListener("click",async ev=>{
   if(act==="open"){ openRow=openRow===id?null:id; armedRow=null; renderList(); const h=[...document.querySelectorAll("#list .head")].find(x=>x.dataset.id===id); if(h) h.focus({preventScroll:true}); return; }
   if(act==="edit") return editEntry(id);
   if(act==="pay") return payBill(entries.find(x=>x.id===id).code);
+  if(act==="ret") return payBill(entries.find(x=>x.id===id).code,"creturn");
   if(act==="share"){ const bs=billState[id]; if(!bs||bs.sharing) return; bs.sharing=true; delete cardErr[id]; renderList();
     try{ bs.url=await call("shareBill",id); bs.shared=true; }catch(err){ cardErr[id]=why(err,"Couldn't make the link.","Try again."); }
     bs.sharing=false; return renderList(); }
@@ -1575,12 +1657,12 @@ function renderSummary(){
   $("nextP").disabled = g!=="all" && dash.key>=pkey(today(),g);
   if(!cacheAt){ $("sFlow").innerHTML=""; $("rateNote").textContent=mode==="error"?"Your figures haven't loaded yet. They are safe in your Google Sheet.":"Loading…"; document.querySelectorAll("#v-sum .dgrid,#v-sum .sub,#v-sum .dlwrap").forEach(x=>x.classList.add("hidden")); return; }
   document.querySelectorAll("#v-sum .dgrid,#v-sum .sub,#v-sum .dlwrap").forEach(x=>x.classList.remove("hidden"));
-  const l=inPeriod(g,dash.key), f=flows(l), p=pl(l), oi=openInvoices(), owed=sum(oi,i=>conv(i.due,eCur(i.e),D));
+  const l=inPeriod(g,dash.key), f=flows(l), stk=stockChange(g,dash.key), p=pl(l,D,stk), sb=owedBills(), iowe=sum(sb,i=>conv(i.due,eCur(i.e),D)), oi=openInvoices(), owed=sum(oi,i=>conv(i.due,eCur(i.e),D));
   const own=sum(l.filter(e=>e.cat==="capital"),e=>v(e)), drew=sum(l.filter(e=>e.cat==="drawing"),e=>v(e));
   const card=(go,k,x,cls,note)=>`<button type="button" class="stat ${go==="owe"?"owe":""}" data-go="${go}"><span class="k">${k}</span><div class="v ${cls}">${x}</div>${note?`<div class="hint">${note}</div>`:""}</button>`;
-  const cost=p.making+p.exp+p.setup;
-  $("sFlow").innerHTML=`<button type="button" class="stat hero" data-go="pl"><span class="k">${p.net<0?"Net loss":"Net profit"} · ${plabel(dash.key,g)}</span><div class="v">${fmt(Math.abs(p.net),D)}</div><div class="hint">Income ${fmt(p.sales+p.otherIn,D)} · Costs ${fmt(cost,D)}<br>All fabric and lace bought counts as a cost</div></button>`+card("in","Money in",fmt(f.inn,D),"amt in",own?"includes "+fmt(own,D)+" you invested":"")+card("out","Money out",fmt(f.out,D),"amt out",drew?"includes "+fmt(drew,D)+" you withdrew":"")
-    +card("owe","Customers owe you",fmt(owed,D),"",oi.length?oi.length+" unpaid bill"+(oi.length>1?"s":""):"");
+  const cost=p.making+p.exp+p.setup+p.lost;
+  $("sFlow").innerHTML=`<button type="button" class="stat hero" data-go="pl"><span class="k">${p.net<0?"Net loss":"Net profit"} · ${plabel(dash.key,g)}</span><div class="v">${fmt(Math.abs(p.net),D)}</div><div class="hint">Income ${fmt(p.sales+p.otherIn,D)} · Costs ${fmt(cost,D)}<br>${stk?"Unsold stock is not counted as a cost":"Everything bought counts as a cost"}</div></button>`+card("in","Money in",fmt(f.inn,D),"amt in",own?"includes "+fmt(own,D)+" you invested":"")+card("out","Money out",fmt(f.out,D),"amt out",drew?"includes "+fmt(drew,D)+" you withdrew":"")
+    +card("owe","Customers owe you",fmt(owed,D),"",oi.length?oi.length+" unpaid bill"+(oi.length>1?"s":""):"")+card("iowe","You have to pay",fmt(iowe,D),"",sb.length?sb.length+" supplier bill"+(sb.length>1?"s":""):"Nothing owed");
   $("rateNote").textContent=`Money in less money out: ${fmt(f.net,D)}. Each entry uses the exchange rate of its own month. This month: 1 AED = ${R()} INR.`;
   renderByCurrency(l);
 
@@ -1591,14 +1673,19 @@ function renderSummary(){
     return `<div class="due"><div class="t"><span class="nm">${avatar(i.e.party)}<b>${esc(i.e.party)}</b></span><b>${fmt(i.due,eCur(i.e))}</b></div><div class="hint">${esc(i.code)} · <span class="${n>30?"old":""}">${n===0?"today":n===1?"1 day":n+" days"}</span>${i.paid>0.009?" · part paid":""}</div>
     <div class="row"><button type="button" class="btn sm secondary" data-pay="${esc(i.code)}">Record payment</button>${i.e.mobile?`<a class="btn sm secondary" target="_blank" rel="noopener" href="${esc(remindLink(i))}">Remind</a>`:""}</div></div>`; }).join("")
     +(oi.length>duesShown?`<button type="button" class="link" data-alldues>Show all ${oi.length}</button>`:""):`<div class="note" style="margin-top:8px">No unpaid bills. Everyone has paid.</div>`;
+  const have=invCodes(), free=entries.filter(e=>e.cat==="custpay"&&!have.has(e.inv));
+  $("sFree").innerHTML=free.length?`<button type="button" class="link" data-free>${free.length} payment${free.length>1?"s":""} (${fmt(sum(free,e=>v(e)),D)}) not linked to a bill</button><div class="hint">These don't reduce what the customer owes. Open one and tap Edit to choose its bill.</div>`:"";
+  $("oweTotal").textContent=sb.length?fmt(iowe,D):""; $("owePanel").classList.toggle("hidden",!sb.length);
+  $("sOwe").innerHTML=sb.map(i=>{ const n=daysOld(i.e.date); return `<div class="due"><div class="t"><span class="nm"><span class="ic out">${icon(i.e.cat)}</span><b>${esc(i.e.party||CATS[i.e.cat].label)}</b></span><b>${fmt(i.due,eCur(i.e))}</b></div><div class="hint">${esc(i.code)} · ${n<=0?"today":n===1?"1 day":n+" days"}${i.paid>0.009?" · part paid":""}</div><div class="row"><button type="button" class="btn sm secondary" data-pay="${esc(i.code)}">Pay this bill</button></div></div>`; }).join("");
 
   const rec=[...entries].sort((a,b)=>b.date.localeCompare(a.date)||b.updated.localeCompare(a.updated)).slice(0,5);
-  $("sRecent").innerHTML=rec.length?rec.map(e=>`<button type="button" class="recent" data-open="${esc(e.id)}"><span>${esc(e.party||CATS[e.cat]?.label||e.cat)}<span class="hint" style="display:block">${niceDate(e.date)} · ${esc(CATS[e.cat]?.label||e.cat)}</span></span><span class="amt ${e.cat==="sale"?"":e.dir}">${fmt(e.cat==="sale"?eBill(e):eAmt(e),eCur(e))}</span></button>`).join(""):`<div class="hint">No entries yet.</div>`;
+  $("sRecent").innerHTML=rec.length?rec.map(e=>`<button type="button" class="recent" data-open="${esc(e.id)}"><span>${esc(e.party||CATS[e.cat]?.label||e.cat)}<span class="hint" style="display:block">${niceDate(e.date)} · ${esc(CATS[e.cat]?.label||e.cat)}</span></span><span class="amt ${e.cat==="sale"||!eAmt(e)?"":e.dir}">${fmt(e.cat==="sale"||!eAmt(e)?mainAmt(e):eAmt(e),eCur(e))}</span></button>`).join(""):`<div class="hint">No entries yet.</div>`;
 
-  $("sPL").innerHTML=line("Sales (billed)",fmt(p.sales,D))+line("Fabric",fmt(-p.fabric,D))+line("Lace & decor",fmt(-p.lace,D))+line("Tailoring",fmt(-p.tailor,D))
-    +line("Gross profit",fmt(p.gross,D),"total")+line("Running expenses",fmt(-p.exp,D))+(p.setup?line("Setup costs",fmt(-p.setup,D)):"")+(p.otherIn?line("Other income",fmt(p.otherIn,D)):"")
+  $("sPL").innerHTML=line("Sales (billed)",fmt(p.billed,D))+(p.returns?line("Returns and reductions",fmt(-p.returns,D)):"")+line("Fabric",fmt(-p.fabric,D))+line("Lace & decor",fmt(-p.lace,D))+line("Tailoring",fmt(-p.tailor,D))+(stk?line(stk.add<0?"Used from earlier stock":"Still in stock (not a cost yet)",fmt(stk.add,D)):"")
+    +line("Gross profit",fmt(p.gross,D),"total")+line("Running expenses",fmt(-p.exp,D))+(p.lost?line("Debts that won't be paid",fmt(-p.lost,D)):"")+(p.setup?line("Setup costs",fmt(-p.setup,D)):"")+(p.otherIn?line("Other income",fmt(p.otherIn,D)):"")
     +line("Net profit",fmt(p.net,D),"total")
-    +(p.sales?`<div class="none"><span class="hint">Gross margin ${(p.gross/p.sales*100).toFixed(0)}%</span><span></span></div>`:"");
+    +(p.sales?`<div class="none"><span class="hint">Gross margin ${(p.gross/p.sales*100).toFixed(0)}%</span><span></span></div>`:"")
+    +`<div class="none"><span class="hint">${stk?`Stock counted for ${monthName(stk.end)}: ${fmt(stk.close,D)}. Before: ${fmt(stk.open,D)}.`:g==="week"?"Stock is only counted by month, so a week shows everything bought as a cost.":"Stock isn't counted for this period, so unsold fabric looks like a loss."} <button type="button" class="link" data-stock>${stk?"Change":"Add stock value"}</button></span></div>${p.making<-0.009?`<div class="none"><span class="err">The stock value looks too high: it is more than you had and bought. Please check it.</span></div>`:""}`;
 
   const b=balances();
   const bc=balancesByCur(), split=(a,s=1)=>Math.abs(bc[a].INR)>0.009?`<div class="hint">${fmt(s*bc[a].AED,"AED")} and ${fmt(s*bc[a].INR,"INR")}</div>`:"";
@@ -1618,26 +1705,32 @@ function renderSummary(){
   const cm=Math.max(1,...cats.map(o=>o.x));
   $("sCats").innerHTML=cats.length?cats.map(o=>`<button type="button" class="barrow" data-cat="${o.k}"><div class="t"><span>${CATS[o.k].label}</span><span>${fmt(o.x,D)} · ${Math.round(o.x/(f.out||1)*100)}%</span></div><div class="bar"><i style="width:${(o.x/cm*100).toFixed(1)}%"></i></div></button>`).join(""):`<div class="hint">No spending in this period.</div>`;
 
-  const pm={}; l.filter(e=>MAKING.includes(e.cat)).forEach(e=>{const k=JSON.stringify([e.party,e.cat]);pm[k]=(pm[k]||0)+v(e)});
+  const pm={}, paidFor=supCat(); l.filter(e=>MAKING.includes(paidFor(e))&&eAmt(e)).forEach(e=>{const k=JSON.stringify([e.party,paidFor(e)]);pm[k]=(pm[k]||0)+v(e)});
   const pr=Object.entries(pm).sort((a,b)=>b[1]-a[1]);
   $("sParties").innerHTML=pr.length?pr.map(([k,x])=>{const [nm,c]=JSON.parse(k);return line(`${esc(nm)} <span class="hint">${CATS[c].label}</span>`,fmt(x,D))}).join(""):`<div class="none">No supplier or tailor payments in this period.</div>`;
 
   const bg=chartG; const allKeys=[...byP.keys()].sort().reverse();
   $("bdTitle").textContent=bg==="week"?"Weekly totals":bg==="month"?"Monthly totals":"Yearly totals";
   $("bd").innerHTML=allKeys.length?`<tr><th>${bg==="week"?"Week of":bg==="month"?"Month":"Year"}</th><th class="wide">In</th><th class="wide">Out</th><th>In less out</th><th>Profit</th></tr>`+
-    allKeys.map(k=>{const L=byP.get(k),F=flows(L),P=pl(L);return `<tr tabindex="0" class="click${k===dash.key&&g!=="all"?" sel":""}" data-k="${k}"><td>${bg==="week"?plabel(k,bg,true)+" "+k.slice(0,4):plabel(k,bg,bg==="month")+(bg==="month"?" "+k.slice(0,4):"")}</td><td class="wide">${fmt(F.inn,D)}</td><td class="wide">${fmt(F.out,D)}</td><td>${fmt(F.net,D)}</td><td>${fmt(P.net,D)}</td></tr>`}).join("")
+    allKeys.map(k=>{const L=byP.get(k),F=flows(L),P=pl(L,D,stockChange(bg,k));return `<tr tabindex="0" class="click${k===dash.key&&g!=="all"?" sel":""}" data-k="${k}"><td>${bg==="week"?plabel(k,bg,true)+" "+k.slice(0,4):plabel(k,bg,bg==="month")+(bg==="month"?" "+k.slice(0,4):"")}</td><td class="wide">${fmt(F.inn,D)}</td><td class="wide">${fmt(F.out,D)}</td><td>${fmt(F.net,D)}</td><td>${fmt(P.net,D)}</td></tr>`}).join("")
     :`<tr><td class="hint">No entries yet.</td></tr>`;
 
-  const cap=sum(entries.filter(e=>e.cat==="capital"),e=>v(e)), setup=sum(entries.filter(e=>e.cat==="setup"),e=>v(e)), draw=sum(entries.filter(e=>e.cat==="drawing"),e=>v(e));
+  const cap=sum(entries.filter(e=>e.cat==="capital"),e=>v(e)), setup=sum(entries.filter(e=>e.cat==="setup"),e=>conv(eCost(e),eCur(e),D,e.date)), draw=sum(entries.filter(e=>e.cat==="drawing"),e=>v(e));
   $("sInv").innerHTML=line("Owner investment",fmt(cap,D))+line("Owner withdrawals",fmt(-draw,D))+line("Net invested",fmt(cap-draw,D),"total")+line("Spent on setup",fmt(setup,D));
 }
+/* A later payment counts under the type of the bill it pays */
+function supCat(){ const m=supplierMap(); return e=>e.cat==="suppay"?m[e.inv]?.e.cat||"":e.cat; }
 let duesShown=3;
 $("sFlow").onclick=ev=>{ const b=ev.target.closest("[data-go]"); if(!b) return; const go=b.dataset.go;
   if(go==="pl"){ const d=document.querySelector('[data-fold="pl"]'); d.open=true; d.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); return; }
+  if(go==="iowe") return openFocus({type:"owe",label:"Bills you have to pay"});
   if(go==="owe") return openFocus({type:"unpaid",label:"All unpaid bills"});
   openFocus({type:go,g:dash.g,key:dash.key,label:(go==="in"?"Money in":"Money out")+" · "+plabel(dash.key,dash.g)}); };
 $("sCats").onclick=ev=>{ const b=ev.target.closest("[data-cat]"); if(b) openFocus({cat:b.dataset.cat,g:dash.g,key:dash.key,label:CATS[b.dataset.cat].label+" · "+plabel(dash.key,dash.g)}); };
 $("sDues").onclick=ev=>{ const b=ev.target.closest("[data-pay]"); if(b) return payBill(b.dataset.pay); if(ev.target.closest("[data-alldues]")){ duesShown=9999; renderSummary(); } };
+$("sOwe").onclick=ev=>{ const b=ev.target.closest("[data-pay]"); if(b) payBill(b.dataset.pay); };
+$("sFree").onclick=ev=>{ if(ev.target.closest("[data-free]")) openFocus({type:"nolink",label:"Payments not linked to a bill"}); };
+$("sPL").onclick=ev=>{ if(ev.target.closest("[data-stock]")){ showView("more"); $("stockBox").scrollIntoView({block:"center"}); } };
 $("sRecent").onclick=ev=>{ const b=ev.target.closest("[data-open]"); if(!b) return; $("fType").value=""; $("fMonth").value=""; $("fSearch").value=""; shown=20; focusOn=null; monthOpen={}; openRow=b.dataset.open; showView("list"); const h=document.querySelector('#list .head[aria-expanded="true"]'); if(h) h.scrollIntoView({block:"center"}); };
 $("bd").addEventListener("keydown",ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); ev.target.click(); } });
 function remindLink(i){ const C=eCur(i.e); return "https:\/\/wa.me/"+normMobile(i.e.mobile)+"?text="+encodeURIComponent(`Hi ${i.e.party}, a gentle reminder from ZJ Ridas.\nBill ${i.code} dated ${niceDate(i.e.date)}\nBalance due: ${fmt(i.due,C)}\n\nIf you have already paid, please ignore this message. Thank you!`); }
@@ -1672,8 +1765,16 @@ $("bd").onclick=ev=>{const r=ev.target.closest("tr[data-k]");if(!r)return;if(das
 function fillSettings(){
   $("oBank").value=settings.openBank||""; $("oCash").value=settings.openCash||""; $("oCard").value=settings.openCard||"";
   $("oBankCur").value=settings.openBankCur||"AED"; $("oCashCur").value=settings.openCashCur||"AED"; $("oCardCur").value=settings.openCardCur||"AED";
-  $("sRate").value=cacheAt?R():""; $("sRateLabel").textContent=`1 AED = how many INR in ${monthName(today().slice(0,7))}`; rateRev(); drawRates(); showBackup();
+  $("sRate").value=cacheAt?R():""; $("sRateLabel").textContent=`1 AED = how many INR in ${monthName(today().slice(0,7))}`; rateRev(); drawRates(); showBackup(); drawStock();
 }
+function drawStock(){ const sel=$("stMonth"), keep=sel.value, ms=[], first=pshift(months().pop()||thisMonth(),"month",-1);
+  for(let m=thisMonth();m>=first;m=pshift(m,"month",-1)) ms.push(m);
+  sel.innerHTML=ms.map(m=>`<option value="${m}">${monthName(m)}${stockAt(m)===null?"":" – "+fmt(stockAt(m),"AED")}</option>`).join(""); if(ms.includes(keep)) sel.value=keep; showStock(); }
+function showStock(){ const x=stockAt($("stMonth").value); $("stVal").value=x===null?"":x; setErr("stErr"); }
+$("stMonth").addEventListener("change",showStock); $("stVal").addEventListener("input",()=>setErr("stErr"));
+$("saveStock").onclick=async()=>{ const t=$("stVal").value.trim(), x=readAmt(t), b=$("saveStock"); setErr("stErr");
+  if(!t) return setErr("stErr","Type the value. If nothing was left, type 0."); if(x===null) return setErr("stErr","Type numbers only, for example 5200.");
+  busy(b,true,"Saving…"); try{ await putSettings({["stock_"+$("stMonth").value]:r2(x)}); toast("Stock value saved",null,null,"ok"); drawStock(); renderAll(); }catch(e){ setErr("stErr",setWhy(e)); } busy(b,false,"Save stock value"); };
 function showBackup(){ $("backupInfo").textContent=lastBackup?"Last backup: "+niceDate(iso(new Date(lastBackup)))+".":"No backup yet."; }
 const setWhy=e=>/NOTLOADED/.test(e.message)?"Not saved. You're offline. Connect to the internet and wait for \"Synced\" at the top, then try again.":why(e,"Not saved.","Tap Save again.");
 $("backupBtn").onclick=async()=>{ const b=$("backupBtn"); setErr("backupErr"); busy(b,true,"Backing up…");
@@ -1787,15 +1888,15 @@ function buildReports(){
   const io=e=>e.dir==="in"?"In":e.dir==="out"?"Out":"Move";
   const tx=s=>/^[=+\d]/.test(s||"")?"'"+s:(s||"");   // keeps typed text as text in Excel
   const H=["Code","Date","Type","In/Out","Name","Country","City","Account","Qty","Unit","Currency","Amount","Bill total","Supplier bill no","Bill photo","Ref","Note"];
-  const row=e=>[e.code||"",e.date,CATS[e.cat]?.label||e.cat,io(e),tx(e.party),e.country||"",tx(e.city),acc(e),e.qty||"",e.unit||"",eCur(e),r2(eAmt(e)),e.cat==="sale"?r2(eBill(e)):"",e.sbill?"'"+e.sbill:"",photoUrls(e).join(" , "),tx(e.ref),tx(e.note)];
+  const row=e=>[e.code||"",e.date,CATS[e.cat]?.label||e.cat,io(e),tx(e.party),e.country||"",tx(e.city),acc(e),e.qty||"",e.unit||"",eCur(e),r2(eAmt(e)),e.cat==="sale"?r2(eBill(e)):num(e.bill)>0?r2(num(e.bill)):"",e.sbill?"'"+e.sbill:"",photoUrls(e).join(" , "),tx(e.ref),tx(e.note)];
 
   const S=[["ZJ Ridas – business summary"],["Updated",new Date().toLocaleString("en-GB")],["Rate this month","1 AED = "+rate+" INR (older entries use their own month's rate, listed below)"],[],["","AED","INR"]];
-  const fA=flows(entries,"AED"),fI=flows(entries,"INR"),pA=pl(entries,"AED"),pI=pl(entries,"INR"),bA=balances("AED"),bI=balances("INR");
+  const fA=flows(entries,"AED"),fI=flows(entries,"INR"),pA=pl(entries,"AED",stockChange("all","","AED")),pI=pl(entries,"INR",stockChange("all","","INR")),ob=owedBills(),bA=balances("AED"),bI=balances("INR");
   const oi=openInvoices(), dueA=sum(oi,i=>conv(i.due,eCur(i.e),"AED")), dueI=sum(oi,i=>conv(i.due,eCur(i.e),"INR"));
   [["Money in",fA.inn,fI.inn],["Money out",fA.out,fI.out],["Net cash flow",fA.net,fI.net],[],
-   ["Sales billed",pA.sales,pI.sales],["Fabric",pA.fabric,pI.fabric],["Lace & decor",pA.lace,pI.lace],["Tailoring",pA.tailor,pI.tailor],["Gross profit",pA.gross,pI.gross],
-   ["Running expenses",pA.exp,pI.exp],["Setup costs",pA.setup,pI.setup],["Other income",pA.otherIn,pI.otherIn],["Net profit",pA.net,pI.net],[],
-   ["Customer dues",dueA,dueI],["Bank balance",bA.Bank,bI.Bank],["Cash in hand",bA.Cash,bI.Cash],["Card owed",-bA.Card,-bI.Card]].forEach(r=>S.push(r.map((x,i)=>i&&typeof x==="number"?r2(x):x)));
+   ["Sales billed",pA.billed,pI.billed],["Returns and reductions",-pA.returns,-pI.returns],["Fabric",pA.fabric,pI.fabric],["Lace & decor",pA.lace,pI.lace],["Tailoring",pA.tailor,pI.tailor],["Change in stock",pA.stockAdd,pI.stockAdd],["Gross profit",pA.gross,pI.gross],
+   ["Running expenses",pA.exp,pI.exp],["Setup costs",pA.setup,pI.setup],["Debts that won't be paid",pA.lost,pI.lost],["Other income",pA.otherIn,pI.otherIn],["Net profit",pA.net,pI.net],[],
+   ["Customer dues",dueA,dueI],["You have to pay (suppliers)",sum(ob,i=>conv(i.due,eCur(i.e),"AED")),sum(ob,i=>conv(i.due,eCur(i.e),"INR"))],["Bank balance",bA.Bank,bI.Bank],["Cash in hand",bA.Cash,bI.Cash],["Card owed",-bA.Card,-bI.Card]].forEach(r=>S.push(r.map((x,i)=>i&&typeof x==="number"?r2(x):x)));
   const nat=(c,dir)=>r2(sum(entries.filter(e=>eCur(e)===c&&e.dir===dir),e=>eAmt(e)));
   S.push([],["Paid in its own currency (no conversion)","AED entries","INR entries"],["Money in",nat("AED","in"),nat("INR","in")],["Money out",nat("AED","out"),nat("INR","out")]);
   const ms=months(); S.push([],["Exchange rate by month","1 AED = INR",""],...ms.map(m=>[monthName(m),rateFor(m),""]));
@@ -1807,20 +1908,21 @@ function buildReports(){
 
   const BP=[["Totals by period in "+D+" (each entry at the rate of its own month)"]];
   [["year","Year"],["month","Month"],["week","Week starting"]].forEach(([g,t])=>{
-    BP.push([],[t,"Money in","Money out","Net","Sales billed","Making cost","Gross profit","Expenses","Net profit"]);
-    [...new Set(entries.map(e=>pkey(e.date,g)))].sort().forEach(k=>{const L=inPeriod(g,k),F=flows(L),P=pl(L);
-      BP.push([g==="month"?monthName(k):k,...[F.inn,F.out,F.net,P.sales,P.making,P.gross,P.exp+P.setup,P.net].map(r2)])});
+    BP.push([],[t,"Money in","Money out","Net","Sales less returns","Making cost","Gross profit","Expenses","Net profit"]);
+    [...new Set(entries.map(e=>pkey(e.date,g)))].sort().forEach(k=>{const L=inPeriod(g,k),F=flows(L),P=pl(L,D,stockChange(g,k));
+      BP.push([g==="month"?monthName(k):k,...[F.inn,F.out,F.net,P.sales,P.making,P.gross,P.exp+P.setup+P.lost,P.net].map(r2)])});
   });
   out["By period"]=BP;
 
   const im=invoiceMap();
-  out["Bills"]=[["Bill no","Date","Customer","Firm","Address","Mobile","City","Items","Currency","Subtotal","Discount","Total","Paid","Balance due","Status","Bill PDF"],
-    ...Object.values(im).sort((a,b)=>a.e.date.localeCompare(b.e.date)).map(i=>[i.code,i.e.date,tx(i.e.party),tx(i.e.firm),tx(i.e.address),i.e.mobile?"'"+fmtMobile(i.e.mobile):"",i.e.city||"","'"+items(i.e).map(t=>`${t.q} x ${t.d} @ ${t.p}`).join("; "),eCur(i.e),r2(i.bill+eDisc(i.e)),eDisc(i.e)?r2(eDisc(i.e)):"",r2(i.bill),r2(i.paid),r2(Math.max(0,i.due)),i.over?"Overpaid by "+r2(i.over):i.status,i.e.pdf||""])];
-  out["Customer payments"]=[H.concat(["For bill"]),...sorted.filter(e=>e.cat==="sale"||e.cat==="custpay").map(e=>row(e).concat([e.cat==="custpay"?e.inv||"":e.code||""]))];
-  out["Suppliers"]=[H,...sorted.filter(e=>e.cat==="fabric"||e.cat==="lace").map(row)];
-  out["Tailors"]=[H,...sorted.filter(e=>e.cat==="tailor").map(row)];
-  out["Expenses"]=[H,...sorted.filter(e=>EXPENSES.includes(e.cat)).map(row)];
-  out["Investment & setup"]=[H,...sorted.filter(e=>["capital","setup","drawing"].includes(e.cat)).map(row)];
+  out["Bills"]=[["Bill no","Date","Customer","Firm","Address","Mobile","City","Items","Currency","Subtotal","Discount","Total","Paid","Balance due","Status","Bill PDF","Returned / reduced","Refunded","Won't be paid"],
+    ...Object.values(im).sort((a,b)=>a.e.date.localeCompare(b.e.date)).map(i=>[i.code,i.e.date,tx(i.e.party),tx(i.e.firm),tx(i.e.address),i.e.mobile?"'"+fmtMobile(i.e.mobile):"",i.e.city||"","'"+items(i.e).map(t=>`${t.q} x ${t.d} @ ${t.p}`).join("; "),eCur(i.e),r2(i.bill+eDisc(i.e)),eDisc(i.e)?r2(eDisc(i.e)):"",r2(i.bill),r2(i.paid),r2(Math.max(0,i.due)),i.over?"Overpaid by "+r2(i.over):i.status,i.e.pdf||"",r2(i.ret),r2(i.refund),r2(i.lost)])];
+  out["Customer payments"]=[H.concat(["For bill"]),...sorted.filter(e=>["sale","custpay","creturn","writeoff"].includes(e.cat)).map(e=>row(e).concat([e.cat==="sale"?e.code||"":e.inv||""]))];
+  const sm=supplierMap(), pf=supCat(), HS=H.concat(["Still to pay","For bill"]), srow=e=>row(e).concat([sm[e.code||e.id]?r2(Math.max(0,sm[e.code||e.id].due)):"",e.inv||""]);
+  out["Suppliers"]=[HS,...sorted.filter(e=>["fabric","lace"].includes(pf(e))).map(srow)];
+  out["Tailors"]=[HS,...sorted.filter(e=>pf(e)==="tailor").map(srow)];
+  out["Expenses"]=[HS,...sorted.filter(e=>EXPENSES.includes(pf(e))).map(srow)];
+  out["Investment & setup"]=[H,...sorted.filter(e=>["capital","setup","drawing"].includes(pf(e))).map(row)];
 
   const br=[["Code","Date","Account","Type","Name","Currency","Amount","In","Out","Balance","Note"]];
   ["Bank","Cash","Card"].forEach(a=>["AED","INR"].forEach(c=>{
