@@ -158,7 +158,7 @@ label.check{display:flex;align-items:center;gap:var(--s2);margin-top:10px;min-he
 /* Entries */
 .fchips{display:flex;gap:6px;margin:var(--s2) 0;flex-wrap:wrap}
 .fchip{border:1px solid var(--line);background:var(--surface);padding:var(--s2) 10px;min-width:44px;min-height:44px;border-radius:var(--pill);cursor:pointer;font-size:var(--fs-2)}
-.fchip[aria-pressed="true"]{background:var(--plum);border-color:var(--plum);color:var(--btn-ink);font-weight:700}
+.fchip[aria-pressed="true"],.fchip.on{background:var(--plum);border-color:var(--plum);color:var(--btn-ink);font-weight:700}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-bottom:10px}
 .month{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-3);margin-bottom:var(--s3);overflow:clip}
 .mhead{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:56px;border:0;background:var(--surface);padding:var(--s2) 14px;text-align:left;cursor:pointer;position:sticky;top:0;z-index:2}
@@ -215,6 +215,8 @@ button.stat[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--plum)}
 button.stat:focus-visible,.mhead:focus-visible,.focus button:focus-visible,button.barrow:focus-visible,.age button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 #sFlow .k{display:flex;justify-content:space-between} #sFlow .k::after{content:"›";font-size:var(--fs-4);line-height:1}
 #sFlow .hint{margin-top:2px}
+.tab{position:relative} .tab .dotn{position:absolute;top:4px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:var(--pill);background:var(--out);color:var(--on);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.pickd{display:flex;gap:var(--s2);align-items:flex-end;margin-top:var(--s2)} .pickd label{flex:1;font-size:var(--fs-2);color:var(--muted)} .pickd input{margin-top:4px}
 /* Main card: plum with a gold line and the lace edge from the header */
 #sFlow .hero{grid-column:1/-1;position:relative;background:var(--head);border:0;color:#fff;border-radius:var(--r-3) var(--r-3) 0 0;padding:var(--s4) var(--s4) 18px;margin-bottom:10px}
 #sFlow .hero .k,#sFlow .hero .hint{color:#F3E3EE} #sFlow .hero .k{font-size:var(--fs-2)}
@@ -436,6 +438,9 @@ table.bd tr.sel td{font-weight:700}
         <select id="account"><option>Bank</option><option>Cash</option><option>Card</option></select></label>
     </div>
     <div class="hint" id="dateHint" aria-live="polite"></div>
+    <div class="hidden" id="givenRow"><span class="flabel">Has the customer received it?</span>
+      <div class="seg" id="givenSeg" role="group" aria-label="Has the customer received it?"><button type="button" data-g="now">Yes, given now</button><button type="button" data-g="later">No, deliver later</button></div>
+      <div class="hint" id="givenHint" aria-live="polite"></div></div>
     <div class="row2 hidden" id="moveRow">
       <label class="f"><span>From</span><select id="from"><option>Bank</option><option>Cash</option><option>Card</option></select></label>
       <label class="f"><span>To</span><select id="to"><option>Cash</option><option>Bank</option><option>Card</option></select></label>
@@ -484,6 +489,12 @@ table.bd tr.sel td{font-weight:700}
       <option value="curAED">Paid in AED</option><option value="curINR">Paid in INR</option>
     </select>
   </div>
+  <div class="fchips hidden" id="careBtns" role="group" aria-label="Customer lists">
+    <button type="button" class="fchip" id="delivBtn" aria-controls="delivPanel" aria-expanded="false"></button>
+    <button type="button" class="fchip" id="askBtn" aria-controls="askPanel" aria-expanded="false"></button>
+  </div>
+  <div class="panel hidden" id="delivPanel"><h3>To deliver</h3><div id="sDeliv"></div></div>
+  <div class="panel hidden" id="askPanel"><h3>Ask for a review</h3><p class="note">Delivered 7 days ago or more.</p><div id="sAsk"></div><div class="err" id="askErr" role="alert"></div></div>
   <div id="focusBar"></div>
   <div id="listTotals" class="stats"></div>
   <div id="list"></div>
@@ -655,7 +666,7 @@ const monthName=m=>pd(m+"-01").toLocaleString("en-US",{month:"long",year:"numeri
 const niceDate=s=>pd(s).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-let entries=[], settings={...DEF_SETTINGS};
+let entries=[], settings={...DEF_SETTINGS}, links={};   // links: bill id -> {code, delivered, asked}
 let mode="pending", cat="sale", editingId=null, delArmed=false, armedRow=null, country="UAE";
 let sheetUrl="", xlsxUrl="", billState={}, cardErr={}, lastBackup="", cacheAt="", view="add", openRow=null, shown=20, focusOn=null, monthOpen={}, wantInv="", writes=0;
 let D="AED"; try{D=localStorage.getItem("zj_display")||"AED"}catch(e){}
@@ -746,10 +757,10 @@ function why(err,what,again){
 }
 /* Last loaded data stays on the phone, so the book can be read without internet. */
 const CACHE_KEY="zj_cache";
-function saveCache(){ try{ localStorage.setItem(CACHE_KEY,JSON.stringify({at:cacheAt,entries,settings,sheetUrl,xlsxUrl,lastBackup})); }catch(e){ try{localStorage.removeItem(CACHE_KEY)}catch(x){} } }
+function saveCache(){ try{ localStorage.setItem(CACHE_KEY,JSON.stringify({at:cacheAt,entries,settings,links,sheetUrl,xlsxUrl,lastBackup})); }catch(e){ try{localStorage.removeItem(CACHE_KEY)}catch(x){} } }
 function readCache(){
   try{ const c=JSON.parse(localStorage.getItem(CACHE_KEY)||"null"); if(!c||!Array.isArray(c.entries)) return false;
-    entries=c.entries.map(cleanEntry); settings=Object.assign({...DEF_SETTINGS},c.settings||{}); sheetUrl=c.sheetUrl||""; xlsxUrl=c.xlsxUrl||""; lastBackup=c.lastBackup||""; cacheAt=c.at||""; return true;
+    entries=c.entries.map(cleanEntry); settings=Object.assign({...DEF_SETTINGS},c.settings||{}); links=c.links||{}; sheetUrl=c.sheetUrl||""; xlsxUrl=c.xlsxUrl||""; lastBackup=c.lastBackup||""; cacheAt=c.at||""; return true;
   }catch(e){ return false; }
 }
 const TEXTS=["id","date","code","party","ref","note","firm","address","city","sbill","mobile","inv","photo","pdf","updated"];
@@ -774,7 +785,7 @@ async function load(quiet){
     const d=await call("getAll");
     if(w!==writes) return load(quiet);   // something was saved meanwhile: this copy is already old
     entries=(d.entries||[]).map(cleanEntry);
-    settings=Object.assign({...DEF_SETTINGS},d.settings||{});
+    settings=Object.assign({...DEF_SETTINGS},d.settings||{}); links=d.links||{};
     sheetUrl=d.url||""; xlsxUrl=d.xlsx||""; lastBackup=d.backup||""; cacheAt=new Date().toISOString();
     mode="db"; setSync("Synced"); setBanner(""); saveCache(); if(view!=="more"||!quiet) fillSettings();
   }catch(err){
@@ -810,9 +821,55 @@ async function putEntry(e,opt){
   const code=await guarded(()=>call("saveEntry",e,opt));
   e=cleanEntry({...e,code:code||e.code});
   const i=entries.findIndex(x=>x.id===e.id); if(i>=0) entries[i]=e; else entries.push(e);
+  if(e.cat==="sale"&&opt&&opt.delivered!==undefined) links[e.id]={code:"",asked:"",...links[e.id],delivered:opt.delivered};
+  if(e.cat==="sale"&&!linkOf(e).code) getLink(e.id);
   if(mode==="db") saveCache(); renderAll();
   return e.code;
 }
+/* ---------- delivery, review and the customer's bill page ---------- */
+/* Leave empty until bill.html is live on the website. Then: "https://zj-ridas.vercel.app/bill". Until then bills go out as a PDF. */
+const BILL_PAGE="";
+const HELP_DAYS=3, REVIEW_DAYS=7, LATE_DAYS=5;
+const linkOf=e=>links[e.id]||{code:"",delivered:"",asked:""};
+const billPage=e=>BILL_PAGE&&linkOf(e).code?BILL_PAGE+"#"+linkOf(e).code:"";
+const addDays=(d,n)=>{ const x=pd(d); x.setDate(x.getDate()+n); return iso(x); };
+/* Quietly fetches the link code of a bill that has none on this phone yet */
+async function getLink(id){ try{ links[id]=await call("billInfo",id,{}); if(mode==="db") saveCache(); renderAll(); }catch(x){} }
+async function setInfo(id,o){ links[id]=await guarded(()=>call("billInfo",id,o)); if(mode==="db") saveCache(); renderAll(); }
+const waitDeliv=m=>Object.values(m).filter(i=>!linkOf(i.e).delivered&&i.status!=="Closed").sort((a,b)=>a.e.date.localeCompare(b.e.date));
+const waitAsk=m=>Object.values(m).filter(i=>{ const l=linkOf(i.e); return l.delivered&&!l.asked&&i.status!=="Closed"&&daysOld(l.delivered)>=REVIEW_DAYS; }).sort((a,b)=>linkOf(a.e).delivered.localeCompare(linkOf(b.e).delivered));
+function askLink(e){ const p=billPage(e); return "https:\/\/wa.me/"+normMobile(e.mobile)+"?text="+encodeURIComponent(`Hi ${e.party}, we hope you are enjoying your ZJ Ridas set. Is everything as you expected? We would love a short review, and a photo once it is stitched.\n\n${p?"Leave your review here: "+p:"You can simply reply to this message."}`); }
+/* Number on the Entries tab: reviews to ask for, and bills waiting for delivery for a while */
+function showDot(){ const m=invoiceMap(), n=waitAsk(m).length+waitDeliv(m).filter(i=>daysOld(i.e.date)>LATE_DAYS).length, t=document.querySelector('.tab[data-v="list"]'); let d=t.querySelector(".dotn");
+  if(!n){ if(d) d.remove(); return; } if(!d){ d=document.createElement("span"); d.className="dotn"; t.appendChild(d); } d.innerHTML=`${n}<span class="vh"> to do</span>`; }
+function renderCare(){
+  const m=invoiceMap(), del=waitDeliv(m), ask=waitAsk(m), row=(i,hint,btns)=>`<div class="due"><div class="t"><span class="nm">${avatar(i.e.party)}<b>${esc(i.e.party)}</b></span></div><div class="hint">${hint}</div><div class="row">${btns}</div></div>`;
+  const show=(btn,panel,k,n,text)=>{ const on=n>0&&careOpen===k; $(btn).classList.toggle("hidden",!n); $(btn).textContent=text+" ("+n+")"; $(btn).setAttribute("aria-expanded",String(on)); $(btn).classList.toggle("on",on); $(panel).classList.toggle("hidden",!on); };
+  $("careBtns").classList.toggle("hidden",!del.length&&!ask.length); show("delivBtn","delivPanel","deliv",del.length,"To deliver"); show("askBtn","askPanel","ask",ask.length,"Ask for a review");
+  $("sDeliv").innerHTML=del.slice(0,delivShown).map(i=>{ const n=daysOld(i.e.date); return row(i,`${esc(i.code)} · ${n>LATE_DAYS?`<span class="old">Billed ${n} days ago. Has this been delivered?</span>`:n===0?"billed today":n===1?"billed yesterday":`billed ${n} days ago`}`,`<button type="button" class="btn sm secondary" data-deliv="${esc(i.e.id)}">Mark as delivered</button>`); }).join("")+(del.length>delivShown?`<button type="button" class="link" data-alldeliv>Show all ${del.length}</button>`:"");
+  $("sAsk").innerHTML=ask.slice(0,askShown).map(i=>row(i,`${esc(i.code)} · delivered ${niceDate(linkOf(i.e).delivered)}${i.e.mobile?"":" · no mobile number saved"}`,`${i.e.mobile?`<a class="btn sm wa" data-ask="${esc(i.e.id)}" href="${esc(askLink(i.e))}" target="_blank" rel="noopener">Ask</a>`:""}<button type="button" class="btn sm secondary" data-ask="${esc(i.e.id)}">${i.e.mobile?"Don't ask":"Done"}</button>`)).join("")+(ask.length>askShown?`<button type="button" class="link" data-allask>Show all ${ask.length}</button>`:"");
+}
+async function markAsked(id){
+  setErr("askErr"); try{ await setInfo(id,{asked:today()}); toast("Taken off the list","Undo",()=>setInfo(id,{asked:""}).catch(e=>setErr("askErr",why(e,"Undo didn't work.","Try again.")))); }
+  catch(e){ setErr("askErr",why(e,"Not saved.","Try again.")); }
+}
+let delivOpen=null, delivShown=3, askShown=3, careOpen="";
+function delivBox(e){
+  if(delivOpen!==e.id) return ""; const d=linkOf(e).delivered, id=esc(e.id), y=addDays(today(),-1), b=(v,t)=>`<button type="button" class="btn sm secondary" data-act="dset" data-id="${id}" data-d="${v}">${t}</button>`;
+  return `<div class="billbox"><p><b>When was it delivered?</b></p><div class="row" style="gap:8px;margin-top:8px">${today()>=e.date?b(today(),"Today"):""}${y>=e.date?b(y,"Yesterday"):""}${d?b("","Not delivered yet"):""}</div>
+    <div class="pickd"><label>Another day<input type="date" id="dPick" min="${esc(e.date)}" max="${today()}" value="${esc(d||"")}"></label><button type="button" class="btn sm" data-act="dpick" data-id="${id}">Save</button></div>
+    <div class="hint">Delivered before the bill was made? Change the bill date first.</div></div>`;
+}
+async function setDeliv(id,d){
+  const e=entries.find(x=>x.id===id); delete cardErr[id];
+  if(d&&(d<e.date||d>today())){ cardErr[id]=d>today()?"The delivery date can't be in the future.":"The delivery date can't be before the bill date ("+niceDate(e.date)+")."; return renderList(); }
+  try{ delivOpen=null; await setInfo(id,{delivered:d}); toast(d?`Delivered ${niceDate(d)}. Problems can be reported until ${niceDate(addDays(d,HELP_DAYS))}`:"Marked as not delivered yet"); }
+  catch(err){ delivOpen=id; cardErr[id]=why(err,"Not saved.","Try again."); renderList(); }
+}
+function openEntry(id){ careOpen=""; $("fType").value=""; $("fMonth").value=""; $("fSearch").value=""; shown=9999; focusOn=null; const e=entries.find(x=>x.id===id); monthOpen={[e.date.slice(0,7)]:true}; openRow=id; showView("list"); const h=document.querySelector('#list .head[aria-expanded="true"]'); if(h) h.scrollIntoView({block:"start"}); }
+[["delivBtn","deliv"],["askBtn","ask"]].forEach(([b,k])=>$(b).onclick=()=>{ careOpen=careOpen===k?"":k; delivShown=askShown=3; setErr("askErr"); renderCare(); });
+$("sDeliv").onclick=ev=>{ if(ev.target.closest("[data-alldeliv]")){ delivShown=9999; return renderCare(); } const b=ev.target.closest("[data-deliv]"); if(b){ delivOpen=b.dataset.deliv; openEntry(b.dataset.deliv); } };
+$("sAsk").onclick=ev=>{ if(ev.target.closest("[data-allask]")){ askShown=9999; return renderCare(); } const b=ev.target.closest("[data-ask]"); if(b) setTimeout(()=>markAsked(b.dataset.ask),0); };
 async function removeEntry(id){
   const e=entries.find(x=>x.id===id);
   await guarded(()=>call("deleteEntry",id));
@@ -903,6 +960,7 @@ function setCat(k,soft){
   $("partyList").innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("");
   $("refList").innerHTML=[...new Set(entries.map(e=>e.ref).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">`).join("");
   if(k==="sale"&&!$("itemLines").children.length) addLine();
+  syncGiven();
   if(LINKED.includes(k)){ if(soft) fillInvoices($("inv").value||wantInv); else fillInvoices(); }
 }
 /* "More details" opens by itself when something in it is filled in */
@@ -944,11 +1002,19 @@ $("itemLines").addEventListener("click",ev=>{const x=ev.target.closest(".x");if(
 function readItems(){return [...$("itemLines").children].map(r=>({d:r.querySelector(".d").value.trim(),q:inp(r.querySelector(".q").value),p:inp(r.querySelector(".p").value)})).filter(i=>i.d||i.p)}
 function subTotal(){ return r2(readItems().reduce((a,i)=>a+i.q*i.p,0)); }
 function discAmt(){ const sub=subTotal(), v=inp($("disc").value); const d=$("discType").value==="pct"?sub*v/100:v; return r2(Math.min(Math.max(d,0),sub)); }
+let given=null;
+const givenVal=()=>{ if(given) return given; const a=readAmt($("amount").value)||0, b=r2(subTotal()-discAmt()); return b>0&&a>=b-0.009&&$("account").value==="Cash"?"now":"later"; };
+function syncGiven(){ const g=givenVal(); $("givenRow").classList.toggle("hidden",cat!=="sale");
+  document.querySelectorAll("#givenSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===g)); const d=$("date").value||today();
+  $("givenHint").textContent=g==="now"?`Problems can be reported until ${niceDate(addDays(d,HELP_DAYS))}.`:g==="keep"?"Delivered "+niceDate(linkOf({id:editingId}).delivered)+". You can change this in Entries.":'It waits under "To deliver" on your Dashboard until you mark it as delivered.'; }
+$("givenSeg").onclick=ev=>{ const b=ev.target.closest("button"); if(!b) return; given=b.dataset.g; syncGiven(); };
+["amount","account","date"].forEach(i=>["input","change"].forEach(t=>$(i).addEventListener(t,syncGiven)));
 function calcBill(){
   const C=$("cur").value, sub=subTotal(), d=discAmt();
   $("discType").options[0].textContent=C==="INR"?"₹":"AED";
   $("subTotal").textContent=fmt(sub,C);
   $("billTotal").textContent=fmt(sub-d,C)+(d>0?" (–"+fmt(d,C)+")":"");
+  syncGiven();
   return r2(sub-d);
 }
 $("disc").addEventListener("input",calcBill); $("discType").addEventListener("change",calcBill);
@@ -1019,7 +1085,7 @@ $("inv").addEventListener("change",()=>onInv(true));
 
 function resetForm(keepCat){
   ["received","total","amount","party","qty","ref","note","sbill","mobile","cityOther","firm","address","disc"].forEach(i=>$(i).value=""); $("discType").value="amt"; $("note").style.height="";
-  $("photo").value=""; pendingPhotos=[]; keptPhotos=[]; renderPhotos(); autoName=""; wantInv="?"; autoPay={party:"",amount:"",total:""}; attempt=null;
+  given=null; $("photo").value=""; pendingPhotos=[]; keptPhotos=[]; renderPhotos(); autoName=""; wantInv="?"; autoPay={party:"",amount:"",total:""}; attempt=null;
   $("itemLines").innerHTML=""; $("mcc").value="971"; $("mobHint").textContent="";
   $("unit").value=""; $("date").value=today(); $("cur").value="AED";
   editingId=null; delArmed=false; clearFormErr(); openTypes(false);
@@ -1054,6 +1120,7 @@ function editEntry(id){
   keptPhotos=photoUrls(e); renderPhotos(); $("clearBtn").classList.add("hidden");
   $("date").value=e.date; $("account").value=e.account||"Bank"; $("from").value=e.from||"Bank"; $("to").value=e.to||"Cash";
   $("ref").value=e.ref||""; $("note").value=e.note||""; growNote(); $("received").value=num(e.received)>0?r2(num(e.received)):""; recvSync();
+  if(e.cat==="sale"){ const l=linkOf(e); given=!l.delivered?"later":l.delivered===e.date?"now":"keep"; }
   calcBill(); syncMore(); amtHint(); dateHint(); window.scrollTo(0,0);
 }
 /* From an unpaid bill straight to a filled-in payment */
@@ -1102,7 +1169,7 @@ $("photoList").addEventListener("click",ev=>{const x=ev.target.closest(".ph-x");
 const DRAFT_KEY="zj_draft"; let draftTimer=null, restoring=false, draftChecked=false;
 function draftData(){
   return {cat, party:$("party").value, mcc:$("mcc").value, mobile:$("mobile").value, firm:$("firm").value, address:$("address").value,
-    inv:$("inv").value||wantInv, attempt, country, city:$("city").value, cityOther:$("cityOther").value,
+    inv:$("inv").value||wantInv, attempt, given, country, city:$("city").value, cityOther:$("cityOther").value,
     items:cat==="sale"?[...$("itemLines").children].map(r=>({d:r.querySelector(".d").value,q:r.querySelector(".q").value,p:r.querySelector(".p").value})):[],
     disc:$("disc").value, discType:$("discType").value, amount:$("amount").value, total:$("total").value, cur:$("cur").value, qty:$("qty").value, unit:$("unit").value, sbill:$("sbill").value, date:$("date").value,
     account:$("account").value, from:$("from").value, to:$("to").value, received:$("received").value, ref:$("ref").value, note:$("note").value, photos:pendingPhotos};
@@ -1133,7 +1200,7 @@ function restoreDraft(quiet){
     if(d.cat==="sale"){ $("itemLines").innerHTML=""; ((d.items&&d.items.length)?d.items:[{}]).forEach(it=>addLine(it)); $("disc").value=d.disc||""; $("discType").value=d.discType==="pct"?"pct":"amt"; }
     $("cur").value=d.cur||"AED";
     if(LINKED.includes(d.cat)){ wantInv=d.inv||""; fillInvoices(wantInv); }
-    attempt=d.attempt||null;
+    attempt=d.attempt||null; given=["now","later"].includes(d.given)?d.given:null;
     $("amount").value=d.amount||""; $("total").value=d.total||""; $("qty").value=d.qty||""; $("unit").value=d.unit||""; $("sbill").value=d.sbill||"";
     $("date").value=d.date||today(); $("account").value=d.account||"Bank"; $("from").value=d.from||"Bank"; $("to").value=d.to||"Cash"; $("received").value=d.received||"";
     $("ref").value=d.ref||""; $("note").value=d.note||"";
@@ -1145,7 +1212,7 @@ function restoreDraft(quiet){
   return true;
 }
 ["input","change"].forEach(t=>$("v-add").addEventListener(t,queueDraft));
-$("v-add").addEventListener("click",ev=>{ if(ev.target.closest(".chip,#countrySeg button,#addLine,.x")) queueDraft(); });
+$("v-add").addEventListener("click",ev=>{ if(ev.target.closest(".chip,#countrySeg button,#givenSeg button,#addLine,.x")) queueDraft(); });
 $("inv").addEventListener("change",()=>{ wantInv=""; });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") saveDraft(); });
 window.addEventListener("pagehide",saveDraft);
@@ -1166,6 +1233,9 @@ $("saveBtn").onclick=async()=>{
     if(!its.length||subTotal()<=0) return formErr("Add at least one item with a price.","itemLines");
     if(bill<=0) return formErr("The discount can't be the whole bill.","disc");
     if(amount>bill) return formErr("Paid today can't be more than the bill total.","amount");
+    const d=$("date").value||today(), g=givenVal();
+    if(g==="now"&&d>today()) return formErr('The bill date is in the future, so it can\'t be given already. Change the date, or choose "No, deliver later".',"givenSeg");
+    if(g==="keep"&&d>linkOf({id:editingId}).delivered) return formErr("The bill date can't be after the delivery date ("+niceDate(linkOf({id:editingId}).delivered)+").","date");
   } else if(c.sb&&total>0){
     if(amount>total+0.009) return formErr("The full bill amount can't be less than what you paid now.","total");
   } else if(cat==="creturn"){ if(amount<=0&&total<=0) return formErr("Add the value returned, or the money given back.","total");
@@ -1205,6 +1275,7 @@ $("saveBtn").onclick=async()=>{
   e.received=received>0?r2(received):"";
   if(cat==="sale"){ e.bill=r2(bill); e.discount=discAmt()||""; } else { e.discount=""; e.bill=total>0?r2(total):""; }
   const was=editingId, opt=was?{isNew:false,seen:[prev.updated,...(prev._sent||[])]}:{isNew:true,seen:[...attempt.seen]};
+  if(cat==="sale"){ const g=givenVal(); if(g!=="keep") opt.delivered=g==="now"?e.date:""; }
   if(was) (prev._sent=prev._sent||[]).push(e.updated); else { attempt.seen.push(e.updated); saveDraft(); }
   busy(btn,true);
   try{
@@ -1490,6 +1561,16 @@ function sendBill(id){
   renderList();
   uploadBillPdf(id,b);
 }
+// Opens the customer's own chat, also when the number is not saved in WhatsApp. WhatsApp links can't carry a file, so the PDF is saved to attach.
+function openChat(id){
+  let b; try{ b=billFile(id); }catch(x){ b=null; }
+  if(!b){ cardErr[id]="Couldn't make this bill. Please try again."; return renderList(); }
+  delete cardErr[id];
+  const page=!!billPage(b.e);   // the message already has the link, so there is nothing to attach
+  billState[id]={file:b.file,url:b.e.pdf||"",downloaded:!page,chat:true,page};
+  if(!page) downloadFile(b.file); renderList(); uploadBillPdf(id,b);
+}
+const oddMobile=m=>{ m=normMobile(m); return !!m&&!/^(9715\d{8}|91[6-9]\d{9})$/.test(m); };
 // Keeps a copy in Google Drive ("ZJ_Ridas Invoices") in the background. If offline, it is uploaded later.
 const BILLQ="zj_billq";
 function billQueue(){ try{return JSON.parse(localStorage.getItem(BILLQ)||"[]")}catch(x){return []} }
@@ -1531,8 +1612,10 @@ function billBox(e){
   const bs=billState[e.id]; if(!bs) return "";
   const url=bs.url||e.pdf||"";
   const drive=bs.uploading?"Saving a copy to Google Drive…":bs.queued?"A copy will be saved to Google Drive when you're online.":url?"Copy saved in Google Drive.":"";
-  const link=!e.mobile||!url||bs.uploading?"":bs.shared?`<a class="link" href="${esc(waLink(e,url))}" target="_blank" rel="noopener">Open WhatsApp with the link</a>`:`<button type="button" class="link" data-act="share" data-id="${esc(e.id)}">${bs.sharing?"Making the link…":"Send as a link instead"}</button>`;
-  return `<div class="billbox"><p>${bs.downloaded?"Bill saved to your Downloads.":`Bill ready. ${e.mobile?"Choose "+esc(e.party)+" ("+esc(fmtMobile(e.mobile))+")":"Choose the customer"}, then <b>long-press Caption → Paste</b> and send.`}</p>
+  const pg=billPage(e);
+  const link=pg?`<a class="link" href="${esc(pg)}" target="_blank" rel="noopener">See bill page</a><button type="button" class="link" data-act="relink" data-id="${esc(e.id)}">Replace link</button>`:!e.mobile||!url||bs.uploading?"":bs.shared?`<a class="link" href="${esc(waLink(e,url))}" target="_blank" rel="noopener">Open WhatsApp with the link</a>`:`<button type="button" class="link" data-act="share" data-id="${esc(e.id)}">${bs.sharing?"Making the link…":"Send as a link instead"}</button>`;
+  return `<div class="billbox"><p>${bs.page?"Press <b>Send</b> in WhatsApp. The message has the link to the bill page.":bs.chat?"Press <b>Send</b> in WhatsApp. Then attach the bill, which is in your Downloads.":bs.downloaded?"Bill saved to your Downloads.":`Bill ready. ${e.mobile?"Choose "+esc(e.party)+" ("+esc(fmtMobile(e.mobile))+")":"Choose the customer"}, then <b>long-press Caption → Paste</b> and send.`}</p>
+    ${e.mobile&&oddMobile(e.mobile)?`<div class="hint">Please check ${esc(fmtMobile(e.mobile))}. It does not look like a UAE or Indian mobile number.</div>`:""}
     ${drive?`<div class="hint">${drive}</div>`:""}
     <div class="row"><button type="button" class="link" data-act="save" data-id="${esc(e.id)}">Save PDF</button>${link}${url?`<a class="link" href="${esc(url)}" target="_blank" rel="noopener">View in Drive</a>`:""}<button type="button" class="link" data-act="close" data-id="${esc(e.id)}">Done</button></div></div>`;
 }
@@ -1554,9 +1637,9 @@ function entryCard(e,inv,newDay){
   if(open){
     const pays=i?i.pays:[];
     const rows=[["Entry no.",e.code],["Date",dd.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})],["Full bill",e.cat!=="sale"&&i?fmt(i.bill,eCur(e)):""],["Paid on the day",i?fmt(eAmt(e),eCur(e)):""],["Paid so far",i&&pays.length?fmt(i.paid,eCur(e))+" ("+pays.length+" more payment"+(pays.length>1?"s":"")+")":""],["Received",num(e.received)>0?fmt(num(e.received),otherCur(eCur(e))):""],["Real rate",num(e.received)>0&&eAmt(e)>0?"1 AED = "+(eCur(e)==="AED"?num(e.received)/eAmt(e):eAmt(e)/num(e.received)).toFixed(2)+" INR":""],["Returned / reduced",i&&i.ret>0.009?fmt(i.ret,eCur(e)):e.cat==="creturn"&&num(e.bill)?fmt(num(e.bill),eCur(e)):""],["Refunded",i&&i.refund>0.009?fmt(i.refund,eCur(e)):e.cat==="creturn"&&eAmt(e)?fmt(eAmt(e),eCur(e)):""],["Won't be paid",i&&i.lost>0.009?fmt(i.lost,eCur(e)):""],["For bill",e.inv||(e.cat==="custpay"?"Not linked to a bill":"")],["Account",e.cat==="transfer"?"":e.account],["Place",[e.city,e.country].filter(Boolean).join(", ")],
-      ["Quantity",e.qty?`${e.qty} ${e.unit||""}`.trim():""],["Items",e.cat==="sale"?items(e).map(t=>`${t.q}× ${t.d}`).join(", "):""],["Discount",eDisc(e)?fmt(eDisc(e),eCur(e)):""],["Mobile",e.mobile?fmtMobile(e.mobile):""],["Supplier bill no.",e.sbill],["Ref",e.ref],["Note",e.note]].filter(r=>r[1]);
+      ["Delivered",e.cat==="sale"?(linkOf(e).delivered?niceDate(linkOf(e).delivered):"Not yet"):""],["Quantity",e.qty?`${e.qty} ${e.unit||""}`.trim():""],["Items",e.cat==="sale"?items(e).map(t=>`${t.q}× ${t.d}`).join(", "):""],["Discount",eDisc(e)?fmt(eDisc(e),eCur(e)):""],["Mobile",e.mobile?fmtMobile(e.mobile):""],["Supplier bill no.",e.sbill],["Ref",e.ref],["Note",e.note]].filter(r=>r[1]);
     more=`<div class="more"><div class="lines">${rows.map(([k,x])=>`<div><span class="note">${k}</span><span style="text-align:right;overflow-wrap:anywhere">${esc(x)}</span></div>`).join("")}</div>
-    <div class="acts">${e.cat==="sale"?`<button type="button" class="btn sm wa" data-act="bill" data-id="${id}">Send bill</button>`:""}
+    <div class="acts">${e.cat==="sale"?`<button type="button" class="btn sm wa" data-act="bill" data-id="${id}">Send bill</button>${e.mobile?`<a class="btn sm secondary" data-act="chat" data-id="${id}" href="${esc(waLink(e,billPage(e)))}" target="_blank" rel="noopener">Open chat</a>`:""}<button type="button" class="btn sm secondary" data-act="deliv" data-id="${id}" aria-expanded="${delivOpen===e.id}">${linkOf(e).delivered?"Delivery date":"Mark as delivered"}</button>`:""}
     ${i&&i.due>0.009&&e.code?`<button type="button" class="btn sm" data-act="pay" data-id="${id}">${e.cat==="sale"?"Record payment":"Pay this bill"}</button>`:""}
     ${e.cat==="sale"&&e.code&&i&&(i.ret<i.bill-0.009||i.over)?`<button type="button" class="btn sm secondary" data-act="ret" data-id="${id}">Return</button>`:""}
     ${photoUrls(e).filter(u=>/^https:/.test(u)).map((u,k,a)=>`<a class="btn sm secondary" href="${esc(u)}" target="_blank" rel="noopener">${a.length>1?"Photo "+(k+1):"Bill photo"}</a>`).join("")}
@@ -1564,7 +1647,7 @@ function entryCard(e,inv,newDay){
     <span class="spacer"></span>
     <button type="button" class="btn sm danger" data-act="del" data-id="${id}" aria-label="Delete ${label}">Delete</button></div></div>`;
   }
-  const extra=(cardErr[e.id]?`<div class="err" role="alert">${esc(cardErr[e.id])}</div>`:"")+billBox(e);
+  const extra=(cardErr[e.id]?`<div class="err" role="alert">${esc(cardErr[e.id])}</div>`:"")+(open?delivBox(e):"")+billBox(e);
   return `<div class="entry"><button type="button" class="head" data-act="open" data-id="${id}" aria-expanded="${open}"><span class="dt">${newDay?`<b>${dd.getDate()}</b>${dd.toLocaleString("en-US",{weekday:"short"})}`:`<span class="vh">${dd.getDate()}</span>`}</span>
     ${c.party==="Customer"&&e.party?avatar(e.party):`<span class="ic ${e.dir}">${icon(e.cat)}</span>`}<span><span class="who">${esc(who)}</span><span class="what">${badge||esc(e.party||e.cat==="transfer"?c.label:e.code||"")}</span></span>${amt}</button>${more}${extra?`<div class="more">${extra}</div>`:""}</div>`;
 }
@@ -1615,14 +1698,20 @@ $("list").addEventListener("click",async ev=>{
   const id=b.dataset.id, act=b.dataset.act;
   if(act==="month"){ monthOpen[id]=b.getAttribute("aria-expanded")!=="true"; openRow=null; renderList(); const h=document.querySelector(`.mhead[data-id="${id}"]`); if(h){ h.focus({preventScroll:true}); if(h.getBoundingClientRect().top<=0||!monthOpen[id]) h.closest(".month").scrollIntoView({block:"nearest"}); } return; }
   if(act==="more"){ shown+=20; return renderList(); }
-  if(act==="open"){ openRow=openRow===id?null:id; armedRow=null; renderList(); const h=[...document.querySelectorAll("#list .head")].find(x=>x.dataset.id===id); if(h) h.focus({preventScroll:true}); return; }
+  if(act==="open"){ openRow=openRow===id?null:id; armedRow=null; const o=entries.find(x=>x.id===id); if(openRow&&BILL_PAGE&&o.cat==="sale"&&!linkOf(o).code) getLink(id); renderList(); const h=[...document.querySelectorAll("#list .head")].find(x=>x.dataset.id===id); if(h) h.focus({preventScroll:true}); return; }
   if(act==="edit") return editEntry(id);
   if(act==="pay") return payBill(entries.find(x=>x.id===id).code);
   if(act==="ret") return payBill(entries.find(x=>x.id===id).code,"creturn");
   if(act==="share"){ const bs=billState[id]; if(!bs||bs.sharing) return; bs.sharing=true; delete cardErr[id]; renderList();
     try{ bs.url=await call("shareBill",id); bs.shared=true; }catch(err){ cardErr[id]=why(err,"Couldn't make the link.","Try again."); }
     bs.sharing=false; return renderList(); }
+  if(act==="deliv"){ delivOpen=delivOpen===id?null:id; delete cardErr[id]; return renderList(); }
+  if(act==="dset") return setDeliv(id,b.dataset.d);
+  if(act==="dpick"){ const d=$("dPick").value; if(!d){ cardErr[id]="Choose the delivery date first."; return renderList(); } return setDeliv(id,d); }
+  if(act==="relink"){ if(b.dataset.sure){ b.disabled=true; delete cardErr[id]; try{ await setInfo(id,{newLink:true}); toast("The old link no longer works. Send the bill again."); }catch(err){ cardErr[id]=why(err,"The link wasn't changed.","Try again."); renderList(); } return; }
+    b.dataset.sure="1"; b.textContent="Tap again: the old link stops working"; return; }
   if(act==="bill") return sendBill(id);
+  if(act==="chat") return void setTimeout(()=>openChat(id),0);
   if(act==="save"){ const bs=billState[id]; if(bs&&bs.file) downloadFile(bs.file); return; }
   if(act==="close"){ delete billState[id]; delete cardErr[id]; return renderList(); }
   const pn=linkedPays(entries.find(x=>x.id===id)).length; if(pn){ cardErr[id]=payWarn(pn); return renderList(); }
@@ -1852,7 +1941,7 @@ $("wipeBtn").onclick=async()=>{
 
 /* Only the screen you are looking at is drawn. One bad entry can't stop the rest of the app. */
 function renderAll(){
-  try{ if(view==="list") renderList(); else if(view==="sum") renderSummary(); }
+  try{ showDot(); if(view==="list"){ renderCare(); renderList(); } else if(view==="sum") renderSummary(); }
   catch(x){ console.error(x); setBanner("<b>This screen couldn't be shown properly</b>Your entries are saved. One of them may have something unusual in it – check the newest rows in your Google Sheet."); }
 }
 
