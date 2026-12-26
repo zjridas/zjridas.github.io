@@ -203,6 +203,7 @@ label.check{display:flex;align-items:center;gap:var(--s2);margin-top:10px;min-he
 .stat.owe{background:var(--plum-soft);border-color:transparent}
 .due{padding:var(--s3) 0;border-bottom:1px dashed var(--line)} .due:last-child{border:0;padding-bottom:0}
 .due .t{display:flex;justify-content:space-between;gap:var(--s3)} .due .t b:first-child{overflow-wrap:anywhere} .due .t b:last-child{white-space:nowrap}
+.due .stars{color:var(--plum);letter-spacing:2px;font-size:var(--fs-2)} .due .words{color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;margin:4px 0}
 .due .old{color:var(--out);font-weight:700}
 .due .row{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
 .duehead{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)} .duehead h3{margin:0}
@@ -492,9 +493,11 @@ table.bd tr.sel td{font-weight:700}
   <div class="fchips hidden" id="careBtns" role="group" aria-label="Customer lists">
     <button type="button" class="fchip" id="delivBtn" aria-controls="delivPanel" aria-expanded="false"></button>
     <button type="button" class="fchip" id="askBtn" aria-controls="askPanel" aria-expanded="false"></button>
+    <button type="button" class="fchip" id="revBtn" aria-controls="revPanel" aria-expanded="false"></button>
   </div>
   <div class="panel hidden" id="delivPanel"><h3>To deliver</h3><div id="sDeliv"></div></div>
   <div class="panel hidden" id="askPanel"><h3>Ask for a review</h3><p class="note">Delivered 7 days ago or more.</p><div id="sAsk"></div><div class="err" id="askErr" role="alert"></div></div>
+  <div class="panel hidden" id="revPanel"><h3>Reviews</h3><div id="sRev"></div></div>
   <div id="focusBar"></div>
   <div id="listTotals" class="stats"></div>
   <div id="list"></div>
@@ -666,7 +669,7 @@ const monthName=m=>pd(m+"-01").toLocaleString("en-US",{month:"long",year:"numeri
 const niceDate=s=>pd(s).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-let entries=[], settings={...DEF_SETTINGS}, links={};   // links: bill id -> {code, delivered, asked}
+let entries=[], settings={...DEF_SETTINGS}, links={};   // links: bill id -> {code, delivered, asked, stars, words, share, reviewed, photos}
 let mode="pending", cat="sale", editingId=null, delArmed=false, armedRow=null, country="UAE";
 let sheetUrl="", xlsxUrl="", billState={}, cardErr={}, lastBackup="", cacheAt="", view="add", openRow=null, shown=20, focusOn=null, monthOpen={}, wantInv="", writes=0;
 let D="AED"; try{D=localStorage.getItem("zj_display")||"AED"}catch(e){}
@@ -837,15 +840,22 @@ const addDays=(d,n)=>{ const x=pd(d); x.setDate(x.getDate()+n); return iso(x); }
 async function getLink(id){ try{ links[id]=await call("billInfo",id,{}); if(mode==="db") saveCache(); renderAll(); }catch(x){} }
 async function setInfo(id,o){ links[id]=await guarded(()=>call("billInfo",id,o)); if(mode==="db") saveCache(); renderAll(); }
 const waitDeliv=m=>Object.values(m).filter(i=>!linkOf(i.e).delivered&&i.status!=="Closed").sort((a,b)=>a.e.date.localeCompare(b.e.date));
-const waitAsk=m=>Object.values(m).filter(i=>{ const l=linkOf(i.e); return l.delivered&&!l.asked&&i.status!=="Closed"&&daysOld(l.delivered)>=REVIEW_DAYS; }).sort((a,b)=>linkOf(a.e).delivered.localeCompare(linkOf(b.e).delivered));
-function askLink(e){ const p=billPage(e); return "https:\/\/wa.me/"+normMobile(e.mobile)+"?text="+encodeURIComponent(`Hi ${e.party}, we hope you are enjoying your ZJ Ridas set. Is everything as you expected? We would love a short review, and a photo once it is stitched.\n\n${p?"Leave your review here: "+p:"You can simply reply to this message."}`); }
-/* Number on the Entries tab: reviews to ask for, and bills waiting for delivery for a while */
-function showDot(){ const m=invoiceMap(), n=waitAsk(m).length+waitDeliv(m).filter(i=>daysOld(i.e.date)>LATE_DAYS).length, t=document.querySelector('.tab[data-v="list"]'); let d=t.querySelector(".dotn");
+const waitAsk=m=>Object.values(m).filter(i=>{ const l=linkOf(i.e); return l.delivered&&!l.asked&&!l.stars&&i.status!=="Closed"&&daysOld(l.delivered)>=REVIEW_DAYS; }).sort((a,b)=>linkOf(a.e).delivered.localeCompare(linkOf(b.e).delivered));
+function askLink(e){ const p=billPage(e); return "https:\/\/wa.me/"+normMobile(e.mobile)+"?text="+encodeURIComponent(`Hi ${e.party}, we hope you are enjoying your ZJ Ridas set. Is everything as you expected? We would love a short review.\n\n${p?"It takes only a few seconds: "+p:"You can simply reply to this message."}`); }
+/* Reviews that customers gave on the bill page, newest first. "New" = since the list was last opened on this phone */
+const SEENK="zj_revseen", starText=n=>"★".repeat(n)+"☆".repeat(5-n);
+const revSeen=()=>{ try{ return localStorage.getItem(SEENK)||""; }catch(x){ return ""; } };
+const reviews=m=>Object.values(m).filter(i=>linkOf(i.e).stars).sort((a,b)=>String(linkOf(b.e).reviewed).localeCompare(String(linkOf(a.e).reviewed)));
+const newReviews=m=>{ const s=revSeen(); return reviews(m).filter(i=>String(linkOf(i.e).reviewed)>s); };
+let revNew=[];
+/* Number on the Entries tab: new reviews, reviews to ask for, and bills waiting for delivery for a while */
+function showDot(){ const m=invoiceMap(), n=newReviews(m).length+waitAsk(m).length+waitDeliv(m).filter(i=>daysOld(i.e.date)>LATE_DAYS).length, t=document.querySelector('.tab[data-v="list"]'); let d=t.querySelector(".dotn");
   if(!n){ if(d) d.remove(); return; } if(!d){ d=document.createElement("span"); d.className="dotn"; t.appendChild(d); } d.innerHTML=`${n}<span class="vh"> to do</span>`; }
 function renderCare(){
-  const m=invoiceMap(), del=waitDeliv(m), ask=waitAsk(m), row=(i,hint,btns)=>`<div class="due"><div class="t"><span class="nm">${avatar(i.e.party)}<b>${esc(i.e.party)}</b></span></div><div class="hint">${hint}</div><div class="row">${btns}</div></div>`;
+  const m=invoiceMap(), del=waitDeliv(m), ask=waitAsk(m), rev=reviews(m), fresh=newReviews(m).length, row=(i,hint,btns)=>`<div class="due"><div class="t"><span class="nm">${avatar(i.e.party)}<b>${esc(i.e.party)}</b></span></div><div class="hint">${hint}</div><div class="row">${btns}</div></div>`;
   const show=(btn,panel,k,n,text)=>{ const on=n>0&&careOpen===k; $(btn).classList.toggle("hidden",!n); $(btn).textContent=text+" ("+n+")"; $(btn).setAttribute("aria-expanded",String(on)); $(btn).classList.toggle("on",on); $(panel).classList.toggle("hidden",!on); };
-  $("careBtns").classList.toggle("hidden",!del.length&&!ask.length); show("delivBtn","delivPanel","deliv",del.length,"To deliver"); show("askBtn","askPanel","ask",ask.length,"Ask for a review");
+  $("careBtns").classList.toggle("hidden",!del.length&&!ask.length&&!rev.length); show("delivBtn","delivPanel","deliv",del.length,"To deliver"); show("askBtn","askPanel","ask",ask.length,"Ask for a review"); show("revBtn","revPanel","rev",rev.length,"Reviews"); if(fresh&&careOpen!=="rev") $("revBtn").textContent+=` · ${fresh} new`;
+  $("sRev").innerHTML=rev.slice(0,revShown).map(i=>{ const l=linkOf(i.e), low=l.stars<4; return row(i,`<span class="stars" role="img" aria-label="${l.stars} out of 5 stars">${starText(l.stars)}</span>${revNew.includes(i.e.id)?' <b class="old">New</b>':""}${l.words?`<div class="words">${esc(l.words)}</div>`:""}<div>${esc(i.code)} · ${niceDate(iso(new Date(l.reviewed)))} · ${l.share?"May be shared on Instagram":"Don't share on Instagram"}</div>`,`${(l.photos||[]).map((u,k)=>/^https:/.test(u)?`<a class="btn sm secondary" href="${esc(u)}" target="_blank" rel="noopener">Photo${l.photos.length>1?" "+(k+1):""}</a>`:"").join("")}${low&&i.e.mobile?`<a class="btn sm wa" href="${esc(sorryLink(i.e))}" target="_blank" rel="noopener">Message</a>`:""}<button type="button" class="btn sm secondary" data-revopen="${esc(i.e.id)}">Open bill</button>`); }).join("")+(rev.length>revShown?`<button type="button" class="link" data-allrev>Show all ${rev.length}</button>`:"");
   $("sDeliv").innerHTML=del.slice(0,delivShown).map(i=>{ const n=daysOld(i.e.date); return row(i,`${esc(i.code)} · ${n>LATE_DAYS?`<span class="old">Billed ${n} days ago. Has this been delivered?</span>`:n===0?"billed today":n===1?"billed yesterday":`billed ${n} days ago`}`,`<button type="button" class="btn sm secondary" data-deliv="${esc(i.e.id)}">Mark as delivered</button>`); }).join("")+(del.length>delivShown?`<button type="button" class="link" data-alldeliv>Show all ${del.length}</button>`:"");
   $("sAsk").innerHTML=ask.slice(0,askShown).map(i=>row(i,`${esc(i.code)} · delivered ${niceDate(linkOf(i.e).delivered)}${i.e.mobile?"":" · no mobile number saved"}`,`${i.e.mobile?`<a class="btn sm wa" data-ask="${esc(i.e.id)}" href="${esc(askLink(i.e))}" target="_blank" rel="noopener">Ask</a>`:""}<button type="button" class="btn sm secondary" data-ask="${esc(i.e.id)}">${i.e.mobile?"Don't ask":"Done"}</button>`)).join("")+(ask.length>askShown?`<button type="button" class="link" data-allask>Show all ${ask.length}</button>`:"");
 }
@@ -853,7 +863,8 @@ async function markAsked(id){
   setErr("askErr"); try{ await setInfo(id,{asked:today()}); toast("Taken off the list","Undo",()=>setInfo(id,{asked:""}).catch(e=>setErr("askErr",why(e,"Undo didn't work.","Try again.")))); }
   catch(e){ setErr("askErr",why(e,"Not saved.","Try again.")); }
 }
-let delivOpen=null, delivShown=3, askShown=3, careOpen="";
+let delivOpen=null, delivShown=3, askShown=3, revShown=5, careOpen="";
+const sorryLink=e=>"https:\/\/wa.me/"+normMobile(e.mobile)+"?text="+encodeURIComponent(`Hi ${e.party}, thank you for your honest review. We are sorry your ZJ Ridas set was not perfect. Please tell us what went wrong, and we will help you.\nBill ${e.code}`);
 function delivBox(e){
   if(delivOpen!==e.id) return ""; const d=linkOf(e).delivered, id=esc(e.id), y=addDays(today(),-1), b=(v,t)=>`<button type="button" class="btn sm secondary" data-act="dset" data-id="${id}" data-d="${v}">${t}</button>`;
   return `<div class="billbox"><p><b>When was it delivered?</b></p><div class="row" style="gap:8px;margin-top:8px">${today()>=e.date?b(today(),"Today"):""}${y>=e.date?b(y,"Yesterday"):""}${d?b("","Not delivered yet"):""}</div>
@@ -867,7 +878,10 @@ async function setDeliv(id,d){
   catch(err){ delivOpen=id; cardErr[id]=why(err,"Not saved.","Try again."); renderList(); }
 }
 function openEntry(id){ careOpen=""; $("fType").value=""; $("fMonth").value=""; $("fSearch").value=""; shown=9999; focusOn=null; const e=entries.find(x=>x.id===id); monthOpen={[e.date.slice(0,7)]:true}; openRow=id; showView("list"); const h=document.querySelector('#list .head[aria-expanded="true"]'); if(h) h.scrollIntoView({block:"start"}); }
-[["delivBtn","deliv"],["askBtn","ask"]].forEach(([b,k])=>$(b).onclick=()=>{ careOpen=careOpen===k?"":k; delivShown=askShown=3; setErr("askErr"); renderCare(); });
+[["delivBtn","deliv"],["askBtn","ask"],["revBtn","rev"]].forEach(([b,k])=>$(b).onclick=()=>{ careOpen=careOpen===k?"":k; delivShown=askShown=3; revShown=5; setErr("askErr");
+  if(careOpen==="rev"){ const m=invoiceMap(); revNew=newReviews(m).map(i=>i.e.id); if(revNew.length) try{ localStorage.setItem(SEENK,String(linkOf(reviews(m)[0].e).reviewed)); }catch(x){} showDot(); }
+  renderCare(); });
+$("sRev").onclick=ev=>{ if(ev.target.closest("[data-allrev]")){ revShown=9999; return renderCare(); } const b=ev.target.closest("[data-revopen]"); if(b) openEntry(b.dataset.revopen); };
 $("sDeliv").onclick=ev=>{ if(ev.target.closest("[data-alldeliv]")){ delivShown=9999; return renderCare(); } const b=ev.target.closest("[data-deliv]"); if(b){ delivOpen=b.dataset.deliv; openEntry(b.dataset.deliv); } };
 $("sAsk").onclick=ev=>{ if(ev.target.closest("[data-allask]")){ askShown=9999; return renderCare(); } const b=ev.target.closest("[data-ask]"); if(b) setTimeout(()=>markAsked(b.dataset.ask),0); };
 async function removeEntry(id){
@@ -1637,7 +1651,7 @@ function entryCard(e,inv,newDay){
   if(open){
     const pays=i?i.pays:[];
     const rows=[["Entry no.",e.code],["Date",dd.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})],["Full bill",e.cat!=="sale"&&i?fmt(i.bill,eCur(e)):""],["Paid on the day",i?fmt(eAmt(e),eCur(e)):""],["Paid so far",i&&pays.length?fmt(i.paid,eCur(e))+" ("+pays.length+" more payment"+(pays.length>1?"s":"")+")":""],["Received",num(e.received)>0?fmt(num(e.received),otherCur(eCur(e))):""],["Real rate",num(e.received)>0&&eAmt(e)>0?"1 AED = "+(eCur(e)==="AED"?num(e.received)/eAmt(e):eAmt(e)/num(e.received)).toFixed(2)+" INR":""],["Returned / reduced",i&&i.ret>0.009?fmt(i.ret,eCur(e)):e.cat==="creturn"&&num(e.bill)?fmt(num(e.bill),eCur(e)):""],["Refunded",i&&i.refund>0.009?fmt(i.refund,eCur(e)):e.cat==="creturn"&&eAmt(e)?fmt(eAmt(e),eCur(e)):""],["Won't be paid",i&&i.lost>0.009?fmt(i.lost,eCur(e)):""],["For bill",e.inv||(e.cat==="custpay"?"Not linked to a bill":"")],["Account",e.cat==="transfer"?"":e.account],["Place",[e.city,e.country].filter(Boolean).join(", ")],
-      ["Delivered",e.cat==="sale"?(linkOf(e).delivered?niceDate(linkOf(e).delivered):"Not yet"):""],["Quantity",e.qty?`${e.qty} ${e.unit||""}`.trim():""],["Items",e.cat==="sale"?items(e).map(t=>`${t.q}× ${t.d}`).join(", "):""],["Discount",eDisc(e)?fmt(eDisc(e),eCur(e)):""],["Mobile",e.mobile?fmtMobile(e.mobile):""],["Supplier bill no.",e.sbill],["Ref",e.ref],["Note",e.note]].filter(r=>r[1]);
+      ["Delivered",e.cat==="sale"?(linkOf(e).delivered?niceDate(linkOf(e).delivered):"Not yet"):""],["Review",e.cat==="sale"&&linkOf(e).stars?starText(linkOf(e).stars)+(linkOf(e).words?" "+linkOf(e).words:"")+((linkOf(e).photos||[]).length?` (photos: ${linkOf(e).photos.length})`:""):""],["Quantity",e.qty?`${e.qty} ${e.unit||""}`.trim():""],["Items",e.cat==="sale"?items(e).map(t=>`${t.q}× ${t.d}`).join(", "):""],["Discount",eDisc(e)?fmt(eDisc(e),eCur(e)):""],["Mobile",e.mobile?fmtMobile(e.mobile):""],["Supplier bill no.",e.sbill],["Ref",e.ref],["Note",e.note]].filter(r=>r[1]);
     more=`<div class="more"><div class="lines">${rows.map(([k,x])=>`<div><span class="note">${k}</span><span style="text-align:right;overflow-wrap:anywhere">${esc(x)}</span></div>`).join("")}</div>
     <div class="acts">${e.cat==="sale"?`<button type="button" class="btn sm wa" data-act="bill" data-id="${id}">Send bill</button>${e.mobile?`<a class="btn sm secondary" data-act="chat" data-id="${id}" href="${esc(waLink(e,billPage(e)))}" target="_blank" rel="noopener">Open chat</a>`:""}<button type="button" class="btn sm secondary" data-act="deliv" data-id="${id}" aria-expanded="${delivOpen===e.id}">${linkOf(e).delivered?"Delivery date":"Mark as delivered"}</button>`:""}
     ${i&&i.due>0.009&&e.code?`<button type="button" class="btn sm" data-act="pay" data-id="${id}">${e.cat==="sale"?"Record payment":"Pay this bill"}</button>`:""}
