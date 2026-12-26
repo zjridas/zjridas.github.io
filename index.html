@@ -828,7 +828,7 @@ async function putEntry(e,opt){
 }
 /* ---------- delivery, review and the customer's bill page ---------- */
 /* Leave empty until bill.html is live on the website. Then: "https://zj-ridas.vercel.app/bill". Until then bills go out as a PDF. */
-const BILL_PAGE="";
+const BILL_PAGE="https://zj-ridas.vercel.app/bill";
 const HELP_DAYS=3, REVIEW_DAYS=7, LATE_DAYS=5;
 const linkOf=e=>links[e.id]||{code:"",delivered:"",asked:""};
 const billPage=e=>BILL_PAGE&&linkOf(e).code?BILL_PAGE+"#"+linkOf(e).code:"";
